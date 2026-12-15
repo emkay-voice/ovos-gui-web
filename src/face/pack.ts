@@ -93,6 +93,8 @@ export interface FaceFrame {
   glint: number | null;
   /** 0..1: happy, closed ^^ eyes and a deeper smile. */
   happy: number;
+  /** 0..1: the smile turns flat, then down (sad); 0 when a frame leaves it out. */
+  frown?: number;
 }
 
 export interface EyeStyle {
@@ -318,7 +320,10 @@ api.mouth('outline', {
     ctx.scale(scale, scale);
     if (f.mode === 'listening') paintListenBars(ctx, f.elapsed, f.palette.accent);
     else {
-      const lift = Number(o.lift ?? 0) + (f.mode === 'speaking' ? 0 : 12 * f.happy);
+      const smile = Number(o.lift ?? 0) + (f.mode === 'speaking' ? 0 : 12 * f.happy);
+      // a frown takes the smile away and then bends the corners down
+      const frown = f.mode === 'speaking' ? 0 : f.frown ?? 0;
+      const lift = smile * (1 - Math.min(1, frown * 2)) - 26 * Math.max(0, frown * 2 - 1);
       const lips: Point[] = lift ? f.lips.map(([x, y]) => [x, y - lift * ((x - CX) / 56) ** 2]) : f.lips;
       ctx.lineWidth = Number(o.stroke ?? 24 / (178 / 112));
       ctx.lineCap = 'round';

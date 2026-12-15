@@ -74,7 +74,7 @@ describe('expressive eyes', () => {
     t = 4000;
     expect(c.waiting).toBe(true);
     expect(c.targetLook).toEqual([0, 0]);
-    expect(c.express('happy')).toBe(true);
+    expect(c.express('happy')).toBe('happy');
     expect(c.targetHappy).toBe(1);
     t = 7000;
     expect(c.targetHappy).toBe(0);
@@ -86,8 +86,40 @@ describe('the waiting expression', () => {
     const { FaceController } = await import('../src/face/face');
     let t = 1000;
     const c = new FaceController(() => t);
-    expect(c.express('waiting')).toBe(true);
+    expect(c.express('waiting')).toBe('waiting');
     expect(c.waiting).toBe(true);
+    expect(c.targetLook).toEqual([0, 0]);
+  });
+});
+
+describe('the expressions sheet', () => {
+  it('holds a pose for its seconds, falls back along the sheet, and ignores names it does not know', async () => {
+    const { FaceController } = await import('../src/face/face');
+    let t = 1000;
+    const c = new FaceController(() => t);
+    expect(c.express('sad', 4)).toBe('sad');
+    expect(c.targetLid).toBeGreaterThan(0.3);
+    expect(c.targetLook[1]).toBeGreaterThan(0);
+    expect(c.endsAt()).toBe(5000);
+    t = 5001;
+    expect(c.targetLid).toBe(0);
+    expect(c.targetLook).toEqual([0, 0]);
+    expect(c.express('proud')).toBe('happy');
+    expect(c.express('crazy')).toBe('surprised');   // crazy → dizzy → cross-eyed → surprised
+    expect(c.express('panting')).toBe('waiting');   // panting → working → waiting
+    expect(c.express('evil')).toBe('skeptical');
+    expect(c.express('look-left')).toBe('look-left');
+    expect(c.targetLook[0]).toBeLessThan(0);
+    expect(c.express('neutral')).toBe('rest');
+    expect(c.targetLook).toEqual([0, 0]);
+    expect(c.express('somersault')).toBe(false);
+  });
+
+  it('keeps looking ahead while it speaks', async () => {
+    const { FaceController } = await import('../src/face/face');
+    const c = new FaceController(() => 0);
+    c.express('look-right');
+    c.setMode('speaking');
     expect(c.targetLook).toEqual([0, 0]);
   });
 });

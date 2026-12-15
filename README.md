@@ -41,8 +41,10 @@ colours. [docs/FACE_PACKS.md](https://github.com/emkay-voice/ovos-gui-web/blob/m
 The `emkay` face keeps its eyes round: a lid to blink and when sleepy, a look up while thinking, the highlight
 spinning while it waits, ^^ when happy. The sheet below is where the expressions are going – each should read
 without its name. It is drawn in [emkay-voice/design](https://github.com/emkay-voice/design/tree/main/faces)
-(`tools/make_expressions.py`); ovos-gui-web draws blink, surprised, sleepy, listening, speaking, thinking, waiting
-and happy today.
+(`tools/make_expressions.py`); ovos-gui-web draws blink, surprised, sleepy, listening, speaking, thinking, waiting,
+happy, sad, shy, skeptical, yawning and the four looks today. A skill may use **any name on the sheet**: one the face
+does not draw yet falls back along the sheet (proud → happy, crazy → dizzy → cross-eyed → surprised, evil →
+skeptical …) and becomes the real face when it is drawn.
 
 ![The emkay face in every expression](https://raw.githubusercontent.com/emkay-voice/design/main/faces/emkay-expressions.png)
 
@@ -107,8 +109,10 @@ The raw results are in `docs/measure-*.json`.
 - **Face** (`src/face/`). It draws face packs with the animation ported from visage: visemes 0–6 with tweening,
   blink, widen and the thinking squint. Listening shows the accent bars.
   Status topics drive it by their gui-1.md 5.3 names and their legacy aliases. A skill asks for an expression with
-  `ovos.face.expression` (or visage's `visage.face.expression`) and `{"name": "blink" | "surprised" | "happy" |
-  "sleepy"}`. The `emkay` face has expressive eyes: they keep their round shape (see docs/FACE_PACKS.md).
+  `ovos.face.expression` (or visage's `visage.face.expression`) and `{"name": <a name on the expressions sheet>,
+  "seconds": <how long to hold it, optional>}`, e.g. from a skill:
+  `self.bus.emit(Message("ovos.face.expression", {"name": "proud", "seconds": 3}))`. While it speaks the face looks
+  ahead and smiles; the pose comes back when it stops, if its seconds are not up. The `emkay` face has expressive eyes: they keep their round shape (see docs/FACE_PACKS.md).
   - **Reduced motion.** The face holds still, and the mouth still switches visemes while speaking.
   - **Sleeping at rest.** Between blinks the face draws nothing.
   - **Sizing.** It fits any screen without stretching. On a narrow screen the page is full and the face is a badge in

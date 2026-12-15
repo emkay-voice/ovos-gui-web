@@ -26,8 +26,8 @@ import { loadFace as _loadFace } from './face/packs';
  * Just the face on a canvas of the host's own, with no GUI-1 connection: for a host's start screen, say, before
  * OVOS is up. `express` takes the face's expressions (`waiting` spins the highlight round the eyes).
  */
-export async function faceOnly(canvas: HTMLCanvasElement, face = 'emkay'): Promise<{ express: (name: string) => boolean; controller: _FaceController }> {
+export async function faceOnly(canvas: HTMLCanvasElement, face = 'emkay'): Promise<{ express: (name: string, seconds?: number) => string | false; controller: _FaceController }> {
   const controller = new _FaceController();
   new _FaceView(canvas, controller, await _loadFace(face));
-  return { express: (name) => controller.express(name), controller };
+  return { express: (name, seconds) => controller.express(name, seconds), controller };
 }

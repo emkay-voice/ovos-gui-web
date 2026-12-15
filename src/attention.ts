@@ -30,7 +30,7 @@ export class Attention {
     const mode = this.face.mode;
     switch (role) {
       case 'expression':
-        if (typeof data.name === 'string') this.face.express(data.name);
+        if (typeof data.name === 'string') this.face.express(data.name, typeof data.seconds === 'number' ? data.seconds : undefined);
         break;
       case 'listenStart':
         this.show('listening');

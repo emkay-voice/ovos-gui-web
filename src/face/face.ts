@@ -25,6 +25,54 @@ const WAITING_AFTER = 2500;
 const GLINT_TURN = 1.4;
 const LOOK_UP: [number, number] = [-0.22, -0.32];
 const SLEEPY_LID = 0.85;
+/** How long a pose (a look, sad, shy …) holds when the skill gives no seconds. */
+const POSE_FOR = 2500;
+const POSE_MAX = 30000;
+
+/** A held look and lid: what the expressions beyond blink/surprised/happy/sleepy are made of. */
+interface Pose {
+  look?: [number, number];
+  lid?: number;
+  /** 0..1: the smile turns flat (0.5) or down (1). */
+  frown?: number;
+}
+
+/** The poses the face draws itself (expressive eyes; other packs keep their eyes still). */
+const POSES: Record<string, Pose> = {
+  'look-left': { look: [-0.4, 0] },
+  'look-right': { look: [0.4, 0] },
+  'look-up': { look: [0, -0.4] },
+  'look-down': { look: [0, 0.35] },
+  thinking: { look: LOOK_UP },
+  sad: { look: [0, 0.3], lid: 0.45, frown: 1 },
+  shy: { look: [0.25, 0.35], lid: 0.3 },
+  skeptical: { look: [0.35, -0.1], lid: 0.4, frown: 0.5 },
+  yawning: { lid: SLEEPY_LID },
+};
+
+/**
+ * Every name on the expressions sheet (emkay-voice/design, faces/) that the face does not draw itself, and the one
+ * it draws instead – the sheet's own fallbacks, followed until one is drawn. A skill can use any name on the sheet
+ * today, and gets the real face when it is drawn.
+ */
+export const FALLBACKS: Record<string, string> = {
+  neutral: 'rest',
+  proud: 'happy',
+  laughing: 'happy',
+  singing: 'happy',
+  loving: 'happy',
+  almost: 'thinking',
+  pondering: 'thinking',
+  working: 'waiting',
+  panting: 'working',
+  dizzy: 'cross-eyed',
+  'cross-eyed': 'surprised',
+  crazy: 'dizzy',
+  'eye-roll': 'look-up',
+  wink: 'blink',
+  confused: 'skeptical',
+  evil: 'skeptical',
+};
 const BADGE_FILL = 'rgba(20, 27, 36, 0.92)';
 
 const ease = (dt: number, ms: number) => 1 - Math.exp(-dt / ms);
@@ -36,6 +84,8 @@ export class FaceController {
   private wideUntil = 0;
   private happyUntil = 0;
   private thinkingSince = 0;
+  private pose: Pose | null = null;
+  private poseUntil = 0;
   private visemes: unknown[] | null = null;
   private anchor = 0;
   /** Called when a target changes, so a sleeping view wakes up and draws. */
@@ -65,24 +115,50 @@ export class FaceController {
     this.changed();
   }
 
-  /** The expressions a skill can ask for; false for a name the face does not know. */
-  express(name: string): boolean {
-    if (name === 'blink') this.blink();
-    else if (name === 'surprised') this.widen(SURPRISED_FOR);
+  /**
+   * The expressions a skill can ask for, held for `seconds` where that makes sense; a name on the sheet the face does
+   * not draw falls back to one it does (FALLBACKS). Returns the name drawn, or false for a name the face does not know.
+   */
+  express(name: string, seconds?: number): string | false {
+    for (let hops = 0; hops < 5 && !this.draws(name); hops++) {
+      if (!(name in FALLBACKS)) return false;
+      name = FALLBACKS[name];
+    }
+    const now = this.now();
+    const hold = typeof seconds === 'number' && seconds > 0 ? Math.min(seconds * 1000, POSE_MAX) : 0;
+    if (name === 'rest') {
+      this.pose = null;
+      this.happyUntil = this.wideUntil = 0;
+      this.sleeping = false;
+    } else if (name === 'blink') this.blink();
+    else if (name === 'surprised') this.widen(hold || SURPRISED_FOR);
     else if (name === 'waiting') {
       // waiting from the start: the highlight spins round the eyes at once
       this.mode = 'thinking';
-      this.thinkingSince = this.now() - WAITING_AFTER;
-      this.changed();
-    } else if (name === 'sleepy') {
-      this.sleeping = true;
-      this.changed();
-    } else if (name === 'happy') {
-      this.happyUntil = this.now() + HAPPY_FOR;
-      this.changed();
+      this.thinkingSince = now - WAITING_AFTER;
+    } else if (name === 'sleepy') this.sleeping = true;
+    else if (name === 'happy') this.happyUntil = now + (hold || HAPPY_FOR);
+    else {
+      this.pose = POSES[name];
+      this.poseUntil = now + (hold || POSE_FOR);
     }
-    else return false;
-    return true;
+    this.changed();
+    return name;
+  }
+
+  private draws(name: string): boolean {
+    return name in POSES || ['rest', 'blink', 'surprised', 'waiting', 'sleepy', 'happy'].includes(name);
+  }
+
+  /** When the next held expression ends (so a resting face wakes to let it go), or Infinity. */
+  endsAt(): number {
+    const now = this.now();
+    const ends = [this.happyUntil, this.wideUntil, this.poseUntil, this.blinkUntil].filter((t) => t > now);
+    return ends.length ? Math.min(...ends) : Infinity;
+  }
+
+  private get posed(): Pose | null {
+    return this.pose && this.now() < this.poseUntil ? this.pose : null;
   }
 
   targetCode(): number {
@@ -98,7 +174,7 @@ export class FaceController {
   /** Expressive eyes: the lid closes to blink and droops when sleeping. */
   get targetLid(): number {
     if (this.now() < this.blinkUntil) return 1;
-    return this.sleeping ? SLEEPY_LID : 0;
+    return Math.max(this.sleeping ? SLEEPY_LID : 0, this.posed?.lid ?? 0);
   }
 
   /** True once thinking has gone on long enough to count as waiting. */
@@ -107,7 +183,13 @@ export class FaceController {
   }
 
   get targetLook(): [number, number] {
+    const posed = this.posed?.look;
+    if (posed && this.mode !== 'speaking') return posed;
     return this.mode === 'thinking' && !this.waiting ? LOOK_UP : [0, 0];
+  }
+
+  get targetFrown(): number {
+    return this.mode === 'speaking' ? 0 : this.posed?.frown ?? 0;
   }
 
   get targetHappy(): number {
@@ -126,6 +208,7 @@ export class FaceView {
   private lid = 0;
   private look: [number, number] = [0, 0];
   private happy = 0;
+  private frown = 0;
   private last = 0;
   private start = performance.now();
   private nextBlink = 0;
@@ -192,6 +275,7 @@ export class FaceView {
       const [tx, ty] = c.targetLook;
       this.look = [this.look[0] + (tx - this.look[0]) * k, this.look[1] + (ty - this.look[1]) * k];
       this.happy += (c.targetHappy - this.happy) * ease(dt, HAPPY_EASE_MS);
+      this.frown += (c.targetFrown - this.frown) * ease(dt, HAPPY_EASE_MS);
     }
     this.draw();
     if (this.settled()) this.sleepUntilBlink(now);
@@ -214,6 +298,7 @@ export class FaceView {
       near(this.eyeScale, c.targetEyeScale) &&
       near(this.lid, c.targetLid) &&
       near(this.happy, c.targetHappy) &&
+      near(this.frown, c.targetFrown) &&
       near(this.look[0], tx) &&
       near(this.look[1], ty) &&
       this.lips.every(([x, y], i) => Math.abs(x - target[i][0]) < 0.05 && Math.abs(y - target[i][1]) < 0.05)
@@ -222,7 +307,8 @@ export class FaceView {
 
   private sleepUntilBlink(now: number): void {
     clearTimeout(this.wake);
-    this.wake = setTimeout(() => this.sync(), Math.max(16, this.nextBlink - now));
+    const at = Math.min(this.nextBlink, this.controller.endsAt());
+    this.wake = setTimeout(() => this.sync(), Math.max(16, at - now));
   }
 
   private frame(): FaceFrame {
@@ -231,9 +317,9 @@ export class FaceView {
     const common = { mode: c.mode, viseme, compact: this.compact, palette: this.face.palette };
     const elapsed = (performance.now() - this.start) / 1000;
     if (this.still)
-      return { ...common, eyeOpen: c.targetEyeOpen, eyeScale: 1, lips: MOUTHS[viseme], elapsed: 0, lid: c.sleeping ? SLEEPY_LID : 0, look: c.targetLook, glint: null, happy: c.targetHappy };
+      return { ...common, eyeOpen: c.targetEyeOpen, eyeScale: 1, lips: MOUTHS[viseme], elapsed: 0, lid: c.sleeping ? SLEEPY_LID : 0, look: c.targetLook, glint: null, happy: c.targetHappy, frown: c.targetFrown };
     const glint = c.waiting ? -Math.PI / 2 + ((elapsed / GLINT_TURN) % 1) * Math.PI * 2 : null;
-    return { ...common, eyeOpen: this.eyeOpen, eyeScale: this.eyeScale, lips: this.lips, elapsed, lid: this.lid, look: this.look, glint, happy: this.happy };
+    return { ...common, eyeOpen: this.eyeOpen, eyeScale: this.eyeScale, lips: this.lips, elapsed, lid: this.lid, look: this.look, glint, happy: this.happy, frown: this.frown };
   }
 
   private resize(): void {
