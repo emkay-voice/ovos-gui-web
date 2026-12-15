@@ -179,7 +179,10 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
         }, ns.skillId);
       if (asPage && !el) fault(`${ns.template}: not a template this display renders; declined`);
       if (el) speech.close();
-      page.replaceChildren(...(el ? [el] : speech.open ? [speech.el] : []));
+      const next = el ? [el] : speech.open ? [speech.el] : [];
+      // the last page fades out where it was, while the face grows back
+      if (!next.length && page.childElementCount && !page.querySelector('iframe') && moves()) leave();
+      page.replaceChildren(...next);
       if (ns?.template === 'SYSTEM_face') controller.sleeping = Boolean(ns.data.sleeping);
     }
     const content = page.childElementCount > 0;
@@ -204,6 +207,17 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
         duration: 320, delay: hadContent ? 0 : 140, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards',
       });
     }
+  };
+
+  const leave = () => {
+    const ghost = page.cloneNode(true) as HTMLElement;
+    const at = getComputedStyle(page);
+    ghost.classList.add('leaving');
+    ghost.removeAttribute('aria-live');
+    Object.assign(ghost.style, { display: 'block', left: at.left, right: at.right, top: at.top, bottom: at.bottom, pointerEvents: 'none' });
+    page.after(ghost);
+    const out = ghost.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 240, easing: 'ease-in' });
+    out.onfinish = out.oncancel = () => ghost.remove();
   };
 
   // The face moves between full size and its place beside or over a page (FLIP): it keeps its round shape and
