@@ -18,3 +18,16 @@ export { registerSkillPage, SKILL_PAGES } from './skills';
 export { SpeechPage, type SpeechMode } from './speech';
 export { Shell, SLOTS, type Slot, type IconOptions } from './shell';
 export { PAGE_FORMAT, checkPage, renderPage, pageTemplate, pagesOverHttp, type PageDef, type PageNode } from './pages';
+
+import { FaceController as _FaceController, FaceView as _FaceView } from './face/face';
+import { loadFace as _loadFace } from './face/packs';
+
+/**
+ * Just the face on a canvas of the host's own, with no GUI-1 connection: for a host's start screen, say, before
+ * OVOS is up. `express` takes the face's expressions (`waiting` spins the highlight round the eyes).
+ */
+export async function faceOnly(canvas: HTMLCanvasElement, face = 'emkay'): Promise<{ express: (name: string) => boolean; controller: _FaceController }> {
+  const controller = new _FaceController();
+  new _FaceView(canvas, controller, await _loadFace(face));
+  return { express: (name) => controller.express(name), controller };
+}

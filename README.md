@@ -142,6 +142,8 @@ The raw results are in `docs/measure-*.json`.
   `shell.place('bottom', element)`. What is placed sets the free edges (`--gui1-inset-top` / `-bottom`), measured, so
   the page and the badge keep clear of it; an empty edge is left to the host. Panels behind an icon and shell packs as
   data come next.
+- **Just the face** (`faceOnly(canvas, face)`): the face on a canvas of the host's own, with no GUI-1 connection –
+  for a start screen before OVOS is up. `express('waiting')` spins the highlight round the eyes at once.
 - **Tap to talk.** A tap on the face sends `mycroft.mic.listen` on the core bus, as visage does.
 
 Not done: media transport beyond play and pause, video, a real map, several pages per namespace (`focus` only keeps a

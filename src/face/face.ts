@@ -69,7 +69,12 @@ export class FaceController {
   express(name: string): boolean {
     if (name === 'blink') this.blink();
     else if (name === 'surprised') this.widen(SURPRISED_FOR);
-    else if (name === 'sleepy') {
+    else if (name === 'waiting') {
+      // waiting from the start: the highlight spins round the eyes at once
+      this.mode = 'thinking';
+      this.thinkingSince = this.now() - WAITING_AFTER;
+      this.changed();
+    } else if (name === 'sleepy') {
       this.sleeping = true;
       this.changed();
     } else if (name === 'happy') {

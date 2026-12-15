@@ -80,3 +80,14 @@ describe('expressive eyes', () => {
     expect(c.targetHappy).toBe(0);
   });
 });
+
+describe('the waiting expression', () => {
+  it('spins the highlight at once', async () => {
+    const { FaceController } = await import('../src/face/face');
+    let t = 1000;
+    const c = new FaceController(() => t);
+    expect(c.express('waiting')).toBe(true);
+    expect(c.waiting).toBe(true);
+    expect(c.targetLook).toEqual([0, 0]);
+  });
+});
