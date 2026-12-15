@@ -114,6 +114,10 @@ The raw results are in `docs/measure-*.json`.
   pages of `ovos-skill-weather`, timers, alarms and lists of `ovos-skill-alerts`, and OCP's player.
   `registerSkillPage('<skill_id>/<page>', …)` adds one. Any other page shows what it can read (an image, or a title
   and a text); with nothing to read it is declined and the face stays. Skills bringing their own pages is planned.
+- **Screensavers** fill the screen with no face over them: a page whose data has `"fullscreen": true`, and
+  `ovos-skill-hygge` and `ovos-skill-photo-frame` until they say it themselves. A touch shows the face for a moment, to
+  talk. A host can turn it off (`mount(…, { fullscreen: false })` or `setFullscreen(false)`): then the face stays as the
+  badge over them.
 - **Tap to talk.** A tap on the face sends `mycroft.mic.listen` on the core bus, as visage does.
 
 Not done: media transport beyond play and pause, video, a real map, several pages per namespace (`focus` only keeps a

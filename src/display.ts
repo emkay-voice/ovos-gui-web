@@ -17,6 +17,8 @@ export interface DisplayOptions {
   face?: string;
   /** Origins besides this page's own that may serve code face packs. */
   trustedOrigins?: string[];
+  /** Screensavers (see SCREENSAVERS) fill the screen with no face over them; false keeps the face as a badge. Default true. */
+  fullscreen?: boolean;
   /** Called on a tap on the face: ask OVOS to listen (a core bus `mycroft.mic.listen`). */
   onTalk?: () => void;
   captions?: boolean;
@@ -31,8 +33,17 @@ export interface Display {
   face: FaceController;
   /** Switches to a face by name or address; rejects with the reason when the pack cannot be used. */
   setFace(ref: string): Promise<void>;
+  /** Whether screensavers fill the screen with no face over them. */
+  setFullscreen(on: boolean): void;
   stop(): void;
 }
+
+/**
+ * Screensavers fill the screen with no face over them: a page whose data says `"fullscreen": true`, and the
+ * screensaver skills that do not say it yet. A touch shows the face for a moment, to talk.
+ */
+export const SCREENSAVERS = new Set(['ovos-skill-hygge.emkay-voice', 'ovos-skill-photo-frame.emkay-voice']);
+const PEEK_MS = 4000;
 
 export function mount(root: HTMLElement, options: DisplayOptions): Display {
   const canvas = h('canvas', { 'aria-hidden': 'true' }) as HTMLCanvasElement;
@@ -42,6 +53,14 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   const dot = h('span', { class: 'link', role: 'status', 'aria-label': 'Not connected' });
   const display = h('div', { class: 'gui1-display resting' }, page, talk, caption, dot);
   root.append(display);
+  let fullscreenOn = options.fullscreen !== false;
+  let peekTimer: ReturnType<typeof setTimeout> | undefined;
+  display.addEventListener('pointerdown', () => {
+    if (!display.classList.contains('fullscreen')) return;
+    display.classList.add('peek');
+    clearTimeout(peekTimer);
+    peekTimer = setTimeout(() => display.classList.remove('peek'), PEEK_MS);
+  }, true);
 
   const told = new Set<string>();
   const fault = (message: string) => {
@@ -85,6 +104,9 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       if (ns?.template === 'SYSTEM_face') controller.sleeping = Boolean(ns.data.sleeping);
     }
     const content = page.childElementCount > 0;
+    const full = content && !!ns && fullscreenOn && (ns.data.fullscreen === true || SCREENSAVERS.has(ns.skillId));
+    display.classList.toggle('fullscreen', full);
+    if (!full) display.classList.remove('peek');
     display.classList.toggle('content', content);
     display.classList.toggle('resting', !content);
     view.compact = content && !wide.matches;
@@ -136,6 +158,10 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     state,
     face: controller,
     setFace,
+    setFullscreen: (on: boolean) => {
+      fullscreenOn = on;
+      refresh();
+    },
     stop: () => {
       client.stop();
       display.remove();

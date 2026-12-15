@@ -8,7 +8,7 @@ import type { Json } from './gui1/frames';
 import { everySecond, h, imageSrc, page, type Template, type TemplateContext } from './templates';
 
 const str = (v: unknown): string => (v === undefined || v === null ? '' : String(v));
-const blank = (v: unknown) => v === undefined || v === null || v === '';
+const blank = (v: unknown) => v === undefined || v === null || v === '' || v === 'None';
 const MISSING = '–';
 
 /** ovos-skill-weather sends numbers in the device's locale ("21,5"). */
@@ -95,6 +95,12 @@ export function parseDelta(v: unknown): number | null {
 
 const ocpSend = (ctx: TemplateContext, event: string) => () => ctx.send(event);
 
+/** A cover that fails to load becomes the plain note, not a broken picture. */
+function withFallback(img: HTMLImageElement): HTMLElement {
+  img.addEventListener('error', () => img.replaceWith(h('div', { class: 'cover' }, '♪')), { once: true });
+  return img;
+}
+
 const nowPlaying: Template = (d, ctx) => {
   const quiet: TemplateContext = { send: ctx.send, fault: () => {} };
   const cover = imageSrc(d.image, quiet);
@@ -102,7 +108,7 @@ const nowPlaying: Template = (d, ctx) => {
   const button = (label: string, glyph: string, event: string, large = false) => h('button', { class: large ? 'round' : 'flat', 'aria-label': label, onclick: ocpSend(ctx, event) }, glyph);
   return page(
     'player',
-    cover ? h('img', { src: cover, alt: '' }) : h('div', { class: 'cover' }, '♪'),
+    cover ? withFallback(h('img', { src: cover, alt: '' }) as HTMLImageElement) : h('div', { class: 'cover' }, '♪'),
     h('h1', {}, str(d.title) || 'Playing'),
     !blank(d.artist) && h('p', {}, str(d.artist)),
     h(
