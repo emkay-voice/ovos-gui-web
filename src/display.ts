@@ -4,7 +4,7 @@
  */
 import { Attention } from './attention';
 import { FaceController, FaceView } from './face/face';
-import { FACES } from './face/faces';
+import { bundledFace, loadFace } from './face/packs';
 import { Gui1Client, Transport } from './gui1/client';
 import { Frame, Json, focusFrame, interactionFrame } from './gui1/frames';
 import { GuiState } from './state';
@@ -13,7 +13,10 @@ import { FACE_TEMPLATES, h, render } from './templates';
 export interface DisplayOptions {
   transport: () => Transport;
   sessionId?: string;
+  /** A bundled face name (visage, emkay, mark1) or the address of a face pack. */
   face?: string;
+  /** Origins besides this page's own that may serve code face packs. */
+  trustedOrigins?: string[];
   /** Called on a tap on the face: ask OVOS to listen (a core bus `mycroft.mic.listen`). */
   onTalk?: () => void;
   captions?: boolean;
@@ -26,7 +29,8 @@ export interface Display {
   client: Gui1Client;
   state: GuiState;
   face: FaceController;
-  setFace(name: string): void;
+  /** Switches to a face by name or address; rejects with the reason when the pack cannot be used. */
+  setFace(ref: string): Promise<void>;
   stop(): void;
 }
 
@@ -47,7 +51,16 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   };
 
   const controller = new FaceController();
-  const view = new FaceView(canvas, controller, FACES[options.face ?? 'emkay'] ?? FACES.emkay);
+  const wanted = options.face ?? 'emkay';
+  const view = new FaceView(canvas, controller, bundledFace(wanted) ?? bundledFace('visage')!);
+  const setFace = async (ref: string) => {
+    view.face = await loadFace(ref, { trustedOrigins: options.trustedOrigins });
+    display.dataset.face = view.face.manifest.name;
+    view.sync();
+    view.draw();
+  };
+  if (!bundledFace(wanted)) setFace(wanted).catch((err) => fault(`face ${wanted}: ${err.message}`));
+  display.dataset.face = view.face.manifest.name;
   const state = new GuiState();
   // Wide screens show the page beside a full face; narrow ones show the face as a badge over the page.
   const wide = matchMedia('(min-aspect-ratio: 4/3) and (min-width: 720px)');
@@ -122,10 +135,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     client,
     state,
     face: controller,
-    setFace: (name) => {
-      view.face = FACES[name] ?? view.face;
-      view.draw();
-    },
+    setFace,
     stop: () => {
       client.stop();
       display.remove();

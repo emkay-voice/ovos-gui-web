@@ -3,7 +3,7 @@
  * listening, thinking and speaking, and a stuck listening or thinking face settles after a while.
  */
 import type { FaceController } from './face/face';
-import type { Mode } from './face/faces';
+import type { Mode } from './face/pack';
 import { statusRole } from './status';
 import type { Json } from './gui1/frames';
 

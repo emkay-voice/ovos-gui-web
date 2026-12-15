@@ -1,10 +1,10 @@
 /**
- * The face on a canvas: owns mode, blink, widen and viseme timing, tweens mouth and eyes, and paints full size or as
+ * The face on a canvas, painted by a face pack: owns mode, blink, widen and viseme timing, tweens mouth and eyes, and paints full size or as
  * the badge. Under reduced motion it draws still frames: eyes open, no blink or tween, and while speaking the mouth
  * still switches viseme shapes (as ovos-gui-visage lib/face/face.dart). The animation runs only while the face is
  * on screen and the page is visible.
  */
-import { FACE_BOX, FACE_CENTRE, FaceFrame, FaceSpec, Mode, badgePath, paintFace } from './faces';
+import { ASSET_LOADED, Face, FaceFrame, Mode, badgePath, faceMoves, paintFace } from './pack';
 import { MOUTHS, Point, REST, lerpPoints, visemeAt } from './visemes';
 
 const EASE_MS = 45;
@@ -92,13 +92,14 @@ export class FaceView {
   constructor(
     readonly canvas: HTMLCanvasElement,
     readonly controller: FaceController,
-    public face: FaceSpec,
+    public face: Face,
   ) {
     this.ctx = canvas.getContext('2d')!;
     controller.changed = () => this.sync();
     this.scheduleBlink(performance.now());
     new ResizeObserver(() => this.resize()).observe(canvas);
     document.addEventListener('visibilitychange', () => this.sync());
+    document.addEventListener(ASSET_LOADED, () => this.draw());
     this.motion.addEventListener('change', () => this.sync());
     this.resize();
   }
@@ -149,7 +150,7 @@ export class FaceView {
   /** At rest with nothing moving there is nothing to draw until the next blink, so the face sleeps till then. */
   private settled(): boolean {
     const c = this.controller;
-    if (c.mode === 'listening' || c.mode === 'speaking') return false;
+    if (c.mode === 'speaking' || faceMoves(this.face, c.mode)) return false;
     const target = MOUTHS[c.targetCode()];
     const near = (a: number, b: number) => Math.abs(a - b) < 0.002;
     return (
@@ -166,16 +167,10 @@ export class FaceView {
 
   private frame(): FaceFrame {
     const c = this.controller;
-    if (this.still) {
-      return { mode: c.mode, eyeOpen: c.targetEyeOpen, eyeScale: 1, lips: MOUTHS[c.targetCode()], elapsed: 0 };
-    }
-    return {
-      mode: c.mode,
-      eyeOpen: this.eyeOpen,
-      eyeScale: this.eyeScale,
-      lips: this.lips,
-      elapsed: (performance.now() - this.start) / 1000,
-    };
+    const viseme = c.targetCode();
+    const common = { mode: c.mode, viseme, compact: this.compact, palette: this.face.palette };
+    if (this.still) return { ...common, eyeOpen: c.targetEyeOpen, eyeScale: 1, lips: MOUTHS[viseme], elapsed: 0 };
+    return { ...common, eyeOpen: this.eyeOpen, eyeScale: this.eyeScale, lips: this.lips, elapsed: (performance.now() - this.start) / 1000 };
   }
 
   private resize(): void {
@@ -192,14 +187,15 @@ export class FaceView {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (this.compact) {
-      const side = 2 * this.face.badgeRadius;
-      const k = Math.min(canvas.width, canvas.height) / side;
-      ctx.setTransform(k, 0, 0, k, canvas.width / 2 - FACE_CENTRE.x * k, canvas.height / 2 - FACE_CENTRE.y * k);
+      const { centre, radius } = this.face.badge;
+      const k = Math.min(canvas.width, canvas.height) / (2 * radius);
+      ctx.setTransform(k, 0, 0, k, canvas.width / 2 - centre[0] * k, canvas.height / 2 - centre[1] * k);
       ctx.fillStyle = BADGE_FILL;
       ctx.fill(badgePath(this.face));
     } else {
-      const k = Math.min(canvas.width / FACE_BOX.w, canvas.height / FACE_BOX.h);
-      ctx.setTransform(k, 0, 0, k, canvas.width / 2 - FACE_CENTRE.x * k, canvas.height / 2 - FACE_CENTRE.y * k);
+      const box = this.face.box;
+      const k = Math.min(canvas.width / box.w, canvas.height / box.h);
+      ctx.setTransform(k, 0, 0, k, canvas.width / 2 - (box.x + box.w / 2) * k, canvas.height / 2 - (box.y + box.h / 2) * k);
     }
     paintFace(ctx, this.face, this.frame());
   }

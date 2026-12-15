@@ -3,19 +3,21 @@
  *
  *   ?bus=ws://host:18182/gui1   a GUI-1 adapter (ovos-gui-plugin-visage); without it the demo plays
  *   &core=ws://host:8181/core    the core bus for tap to talk (default: the bus host, port 8181)
- *   &face=emkay|visage           &session=default      &captions=0
+ *   &face=emkay|visage|mark1 or the address of a face pack (.json anywhere, .js from this origin only)
+ *   &session=default      &captions=0
  */
 import './style.css';
 import { WebSocketTransport } from './gui1/client';
 import { ReplayTransport, parseJsonLines } from './gui1/replay';
 import { mount } from './display';
+import { bundledFaces } from './face/packs';
 
 const params = new URLSearchParams(location.search);
 const bus = params.get('bus');
 const face = params.get('face') ?? 'emkay';
 const sessionId = params.get('session') ?? 'default';
 
-const say = (msg: string) => console.warn(`ovos-gui-lite: ${msg}`);
+const say = (msg: string) => console.warn(`ovos-gui-web: ${msg}`);
 
 function coreBusUrl(): string | null {
   if (params.get('core')) return params.get('core');
@@ -30,7 +32,7 @@ function talk(): void {
   if (!url) return void toast('Demo: a tap asks OVOS to listen');
   const ws = new WebSocket(url);
   ws.onopen = () => {
-    ws.send(JSON.stringify({ type: 'mycroft.mic.listen', data: {}, context: { source: 'ovos-gui-lite' } }));
+    ws.send(JSON.stringify({ type: 'mycroft.mic.listen', data: {}, context: { source: 'ovos-gui-web' } }));
     ws.close();
   };
   ws.onerror = () => say(`could not reach the core bus at ${url}`);
@@ -71,6 +73,15 @@ function start() {
         : new ReplayTransport(demoFrames, { sessionId, loop: true, holdMs: Number(params.get('hold') ?? 3500) }),
   });
   (window as unknown as { gui1: unknown }).gui1 = display;
+  // The demo offers the bundled faces.
+  if (!bus) {
+    const picker = document.createElement('select');
+    picker.className = 'face-picker';
+    picker.setAttribute('aria-label', 'Face');
+    for (const name of bundledFaces) picker.append(new Option(name, name, name === face, name === face));
+    picker.onchange = () => display.setFace(picker.value).catch((e) => toast(String(e.message)));
+    document.body.append(picker);
+  }
   performance.mark('gui1-face-ready');
 }
 

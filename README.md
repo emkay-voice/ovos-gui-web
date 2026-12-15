@@ -1,47 +1,51 @@
-# ovos-gui-lite
+# ovos-gui-web
 
-A small, web-native [OVOS](https://openvoiceos.org) GUI-1 client. It shows the visage faces on a 2D canvas and the
-GUI-1 templates as plain HTML, and it talks the GUI-1 adapter wire protocol, the same one that
+A web-native [OVOS](https://openvoiceos.org) GUI-1 client. Faces come as packs drawn on a 2D canvas, the GUI-1
+templates are plain HTML, and it talks the GUI-1 adapter wire protocol that
 [ovos-gui-visage](https://github.com/OscillateLabsLLC/ovos-gui-visage) talks.
 
-**A prototype.** It exists to answer one question: is a GUI-1 client written for the web a lighter fit for
-browser-first assistants like [Emkay](https://emkay.ai) than visage's Flutter web build? Visage stays the reference
-client. Everything here follows its behaviour and the GUI-1 spec, and anything found here goes back to visage and the
-spec as findings.
+**Early.** It started as a prototype to answer one question: is a GUI-1 client written for the web a lighter fit for
+browser-first assistants like [Emkay](https://emkay.ai) than visage's Flutter web build? The answer so far is yes
+(below). Visage stays the reference client. Everything here follows its behaviour and the GUI-1 spec, and anything
+found here goes back to visage and the spec as findings.
 
 ![The demo: the emkay face at rest, a status page with the face as a badge, a grid with the badge, and the same grid beside the full face on a wide screen](docs/screens.png)
 
-**[Try the demo](https://andlo.github.io/ovos-gui-lite/).** It replays visage's recordings of `ovos-skill-gui1-demo`,
-so it needs no OVOS.
+**[Try the demo](https://andlo.github.io/ovos-gui-web/).** It replays visage's recordings of `ovos-skill-gui1-demo`,
+so it needs no OVOS. The menu in the corner switches between the bundled faces.
 
-## Why
+## Faces are packs
 
-Emkay runs OVOS in the browser, and visage is its face. On the web, Flutter costs something:
+A face is a pack: a manifest saying which eyes and mouth to draw, where they go, the shape of the small face and the
+colours. [docs/FACE_PACKS.md](docs/FACE_PACKS.md) describes the format, `ovos-face/1`.
 
-- **Weight.** The CanvasKit engine (WebAssembly) and fonts must load and start before anything shows.
-- **An iframe.** Visage draws into its own canvas in an iframe, so Emkay needs a shim to pass taps, messages and
-  picture-in-picture across the frame.
-- **HTML inside a canvas.** Skills that send HTML (`SYSTEM_html`, `SYSTEM_url`) are shown in an iframe inside a canvas.
-- **The web for free.** Screen readers, text selection, keyboard focus and browser zoom work with HTML as it is, but
-  not with a canvas.
+| Pack | Kind | |
+|---|---|---|
+| `visage` | data | visage's face: lens eyes and the outline mouth. |
+| `emkay` | data | The Emkay app icon: visage's parts placed as on the icon, a deeper smile and a rounded-square badge. |
+| `mark1` | code | The Mycroft Mark 1: the faceplate, 12-LED rings and the 32 × 8 matrix mouth with the firmware's bitmaps. Loaded only when chosen. |
 
-This client is plain TypeScript with no runtime dependencies. A host page can `mount()` it into its own DOM.
+![The three packs at rest, listening, speaking and as the badge over a page](docs/packs.png)
+
+- **Data packs** are JSON and run no code, so they may come from anywhere:
+  `?face=https://example.org/owl/pack.json`.
+- **Code packs** add new styles. They load only from the page's own origin or from an origin the host trusts.
 
 ## Measured
 
 `npm run measure` serves both builds with gzip and opens them in headless Chrome (480 × 800). It records what the
 first open downloads and when the first frame shows (the first screenshot with anything drawn). It also records the
 main-thread time each second over ten seconds at rest. Each figure is the median of three runs: visage `main` at
-`b277443` (`flutter build web --release`) against this client, both resting with no OVOS connected.
+`b277443` (`flutter build web --release`) against this client (with the emkay face), both resting with no OVOS connected.
 
 | | downloaded (gzip) | requests | first frame | main thread at rest | JS heap |
 |---|---|---|---|---|---|
 | **Weak device** (CPU 4× slower, 9 Mbit/s, 60 ms) | | | | | |
-| ovos-gui-lite | 18 KB | 8 | 376 ms | 145 ms/s | 1.7 MB |
-| visage (Flutter web) | 2,553 KB | 13 | 5,626 ms | 997 ms/s | 19.6 MB |
+| ovos-gui-web | 20 KB | 8 | 418 ms | 138 ms/s | 1.6 MB |
+| visage (Flutter web) | 2,553 KB | 13 | 5,451 ms | 994 ms/s | 19.5 MB |
 | **Desktop** (no throttling) | | | | | |
-| ovos-gui-lite | 18 KB | 8 | 138 ms | 39 ms/s | 2.0 MB |
-| visage (Flutter web) | 2,553 KB | 12 | 1,583 ms | 814 ms/s | 20.2 MB |
+| ovos-gui-web | 20 KB | 8 | 155 ms | 39 ms/s | 1.8 MB |
+| visage (Flutter web) | 2,553 KB | 12 | 1,523 ms | 754 ms/s | 20.1 MB |
 
 Fair warnings:
 
@@ -62,13 +66,13 @@ The raw results are in `docs/measure-*.json`.
   wildcard.
 - **State** (`src/state.ts`). Per namespace it keeps one template and the full data last sent, never merged.
   `SYSTEM_idle` names no page, so the namespace beneath shows. It also keeps the `gui.ambient.*` payloads.
-- **Face** (`src/face/`). It draws the `visage` and `emkay` presets, ported from visage: the lens eyes, the outline and
-  smile mouths, visemes 0–6 with tweening, blink, widen, and the thinking squint. Listening shows the accent bars.
+- **Face** (`src/face/`). It draws face packs with the animation ported from visage: visemes 0–6 with tweening,
+  blink, widen and the thinking squint. Listening shows the accent bars.
   Status topics drive it by their gui-1.md 5.3 names and their legacy aliases.
   - **Reduced motion.** The face holds still, and the mouth still switches visemes while speaking.
   - **Sleeping at rest.** Between blinks the face draws nothing.
   - **Sizing.** It fits any screen without stretching. On a narrow screen the page is full and the face is a badge in
-    the corner; `emkay` uses the app icon's rounded square. On a wide screen the full face sits beside the page.
+    the corner, in the shape the pack gives (a disc, or the app icon's rounded square for `emkay`). On a wide screen the full face sits beside the page.
 - **Templates** (`src/templates.ts`). Every gui-1.md 3.4 template has an HTML page.
   - Visage's interactive companions are included: `SYSTEM_confirm`, `SYSTEM_select` and `SYSTEM_input` (amendment A,
     drafted).
@@ -78,7 +82,7 @@ The raw results are in `docs/measure-*.json`.
 - **Tap to talk.** A tap on the face sends `mycroft.mic.listen` on the core bus, as visage does.
 
 Not done: media transport beyond play and pause, video, a real map, several pages per namespace (`focus` only keeps a
-namespace alive), the resting homescreen with ambient chips, and the other visage face styles.
+namespace alive), the resting homescreen with ambient chips, and visage's other face styles as packs.
 
 ## Run it
 
@@ -86,7 +90,7 @@ namespace alive), the resting homescreen with ambient chips, and the other visag
 npm install
 npm run dev          # the demo at http://localhost:5173/
 npm test             # unit tests (vitest)
-npm run build        # dist/, about 12 KB gzipped
+npm run build        # dist/, about 14 KB gzipped, plus 2 KB for the Mark 1 pack when it is chosen
 ```
 
 Settings come from the address:
@@ -95,7 +99,7 @@ Settings come from the address:
 |---|---|
 | `?bus=ws://host:18182/gui1` | A GUI-1 adapter, such as [ovos-gui-plugin-visage](https://github.com/OscillateLabsLLC/ovos-gui-plugin-visage). Without it the demo plays. |
 | `&core=ws://host:8181/core` | The core bus for tap to talk. The default is the bus host on port 8181. |
-| `&face=emkay` or `visage` | Which face. |
+| `&face=emkay` | A bundled face (`visage`, `emkay`, `mark1`) or the address of a face pack. |
 | `&session=default` | The GUI-1 session this display shows. |
 | `&captions=0` | Hide the spoken-line captions. |
 
@@ -117,7 +121,8 @@ WebSocket.
 
 ## Credits
 
-The face, the viseme shapes, the attention timing, the status topics and the demo recordings are ported from
+The faces (including the Mark 1 faceplate and bitmaps), the viseme shapes, the attention timing, the status topics
+and the demo recordings are ported from
 [ovos-gui-visage](https://github.com/OscillateLabsLLC/ovos-gui-visage) by Oscillate Labs, Apache-2.0. See `NOTICE`.
 
 Apache-2.0.

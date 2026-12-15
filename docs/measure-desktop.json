@@ -3,26 +3,19 @@
   "net": "none",
   "runs": 3,
   "results": {
-    "lite-rest": {
-      "downloadedKB": 18,
+    "web": {
+      "downloadedKB": 20,
       "requests": 8,
-      "firstPaintMs": 138,
+      "firstPaintMs": 155,
       "restCpuMsPerSecond": 39,
-      "jsHeapMB": 2
-    },
-    "lite-demo": {
-      "downloadedKB": 18,
-      "requests": 8,
-      "firstPaintMs": 129,
-      "restCpuMsPerSecond": 41,
-      "jsHeapMB": 2
+      "jsHeapMB": 1.8
     },
     "visage": {
       "downloadedKB": 2553,
       "requests": 12,
-      "firstPaintMs": 1583,
-      "restCpuMsPerSecond": 814,
-      "jsHeapMB": 20.2
+      "firstPaintMs": 1523,
+      "restCpuMsPerSecond": 754,
+      "jsHeapMB": 20.1
     }
   }
 }

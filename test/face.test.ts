@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Attention } from '../src/attention';
 import { FaceController } from '../src/face/face';
-import { FACES } from '../src/face/faces';
+import { bundledFace } from '../src/face/packs';
 import { LIP_POINTS, MOUTHS, REST, visemeAt } from '../src/face/visemes';
 import { statusRole } from '../src/status';
 
@@ -50,10 +50,11 @@ describe('attention', () => {
 
 describe('the emkay face', () => {
   it('puts the parts where the Emkay app icon has them', () => {
-    const f = FACES.emkay;
-    expect(f.eyes[1].x - f.eyes[0].x).toBe(180 * 1.25);
-    expect(f.eyes[0].r * (57 / 71)).toBeCloseTo(56 * 1.25);
-    expect(f.mouth.w * (112 / 200)).toBeCloseTo(140 * 1.25);
-    expect(f.badgeCorner! / (2 * f.badgeRadius)).toBeCloseTo(96 / 512);
+    const f = bundledFace('emkay')!;
+    const { eyes, mouth } = f.layout.full;
+    expect(eyes[1].x - eyes[0].x).toBe(180 * 1.25);
+    expect(eyes[0].r * (57 / 71)).toBeCloseTo(56 * 1.25, 2);
+    expect(mouth.w * (112 / 200)).toBeCloseTo(140 * 1.25, 2);
+    expect(f.badge.corner / (2 * f.badge.radius)).toBeCloseTo(96 / 512);
   });
 });
