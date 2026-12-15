@@ -8,6 +8,8 @@ import { statusRole } from './status';
 import type { Json } from './gui1/frames';
 
 export const QUIET_AFTER_HANDLED = 4000;
+/** Seconds the face looks sad when nothing could answer – long enough to outlast "I don't understand". */
+const UNMATCHED_SAD = 4;
 export const FADE_AFTER_AUDIO = 1000;
 export const STUCK_AFTER = 20000;
 
@@ -44,6 +46,10 @@ export class Attention {
         break;
       case 'thinkEnd':
         if (mode === 'thinking') this.settle(QUIET_AFTER_HANDLED);
+        break;
+      case 'unmatched':
+        if (mode === 'thinking') this.settle(QUIET_AFTER_HANDLED);
+        this.face.express('sad', UNMATCHED_SAD);
         break;
       case 'failed':
         if (mode === 'listening' || mode === 'thinking') this.settle(QUIET_AFTER_HANDLED);

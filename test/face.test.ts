@@ -104,10 +104,12 @@ describe('the expressions sheet', () => {
     t = 5001;
     expect(c.targetLid).toBe(0);
     expect(c.targetLook).toEqual([0, 0]);
-    expect(c.express('proud')).toBe('happy');
-    expect(c.express('crazy')).toBe('surprised');   // crazy → dizzy → cross-eyed → surprised
-    expect(c.express('panting')).toBe('waiting');   // panting → working → waiting
-    expect(c.express('evil')).toBe('skeptical');
+    expect(c.express('proud')).toBe('proud');
+    expect(c.express('crazy')).toBe('crazy');       // drawn from the sheet; other packs see surprised
+    expect(c.sheetFace).toBe('crazy');
+    expect(c.express('panting')).toBe('panting');
+    expect(c.express('evil')).toBe('evil');
+    expect(c.express('wobble-free-name-not-on-sheet')).toBe(false);
     expect(c.express('look-left')).toBe('look-left');
     expect(c.targetLook[0]).toBeLessThan(0);
     expect(c.express('neutral')).toBe('rest');
@@ -121,5 +123,21 @@ describe('the expressions sheet', () => {
     c.express('look-right');
     c.setMode('speaking');
     expect(c.targetLook).toEqual([0, 0]);
+  });
+});
+
+describe('sheet faces', () => {
+  it('holds a sheet face, and a new expression replaces it', async () => {
+    const { FaceController } = await import('../src/face/face');
+    let t = 0;
+    const c = new FaceController(() => t);
+    expect(c.express('laughing')).toBe('laughing');
+    expect(c.sheetFace).toBe('laughing');
+    expect(c.targetHappy).toBe(1);                 // the fallback, for faces that cannot draw it
+    c.express('look-left');
+    expect(c.sheetFace).toBe(null);
+    c.express('evil', 1);
+    t = 1001;
+    expect(c.sheetFace).toBe(null);
   });
 });

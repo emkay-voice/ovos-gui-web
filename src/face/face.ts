@@ -6,6 +6,7 @@
  */
 import { ASSET_LOADED, Face, FaceFrame, Mode, badgePath, faceMoves, paintFace } from './pack';
 import { MOUTHS, Point, REST, lerpPoints, visemeAt } from './visemes';
+import { SHEET } from './sheet';
 
 const EASE_MS = 45;
 const EYE_EASE_MS = 120;
@@ -28,6 +29,8 @@ const SLEEPY_LID = 0.85;
 /** How long a pose (a look, sad, shy …) holds when the skill gives no seconds. */
 const POSE_FOR = 2500;
 const POSE_MAX = 30000;
+/** How long a drawn sheet face (laughing, proud …) holds without seconds. */
+const SHEET_FOR = 3000;
 
 /** A held look and lid: what the expressions beyond blink/surprised/happy/sleepy are made of. */
 interface Pose {
@@ -86,6 +89,8 @@ export class FaceController {
   private thinkingSince = 0;
   private pose: Pose | null = null;
   private poseUntil = 0;
+  private sheet: string | null = null;
+  private sheetUntil = 0;
   private visemes: unknown[] | null = null;
   private anchor = 0;
   /** Called when a target changes, so a sleeping view wakes up and draws. */
@@ -120,8 +125,17 @@ export class FaceController {
    * not draw falls back to one it does (FALLBACKS). Returns the name drawn, or false for a name the face does not know.
    */
   express(name: string, seconds?: number): string | false {
+    const asked = name;
+    const now0 = this.now();
+    const hold0 = typeof seconds === 'number' && seconds > 0 ? Math.min(seconds * 1000, POSE_MAX) : 0;
+    if (name !== 'blink') this.sheet = null;
+    if (name in SHEET) {
+      // drawn from the sheet where the face can (expressive eyes); the fallback below is for every other face
+      this.sheet = name;
+      this.sheetUntil = now0 + (hold0 || SHEET_FOR);
+    }
     for (let hops = 0; hops < 5 && !this.draws(name); hops++) {
-      if (!(name in FALLBACKS)) return false;
+      if (!(name in FALLBACKS)) return this.sheet ? asked : false;
       name = FALLBACKS[name];
     }
     const now = this.now();
@@ -143,7 +157,12 @@ export class FaceController {
       this.poseUntil = now + (hold || POSE_FOR);
     }
     this.changed();
-    return name;
+    return this.sheet ? asked : name;
+  }
+
+  /** The sheet face being held (laughing, proud …), or null. */
+  get sheetFace(): string | null {
+    return this.sheet && this.now() < this.sheetUntil ? this.sheet : null;
   }
 
   private draws(name: string): boolean {
@@ -153,7 +172,7 @@ export class FaceController {
   /** When the next held expression ends (so a resting face wakes to let it go), or Infinity. */
   endsAt(): number {
     const now = this.now();
-    const ends = [this.happyUntil, this.wideUntil, this.poseUntil, this.blinkUntil].filter((t) => t > now);
+    const ends = [this.happyUntil, this.wideUntil, this.poseUntil, this.blinkUntil, this.sheetUntil].filter((t) => t > now);
     return ends.length ? Math.min(...ends) : Infinity;
   }
 
@@ -283,6 +302,12 @@ export class FaceView {
   }
 
   private wake?: ReturnType<typeof setTimeout>;
+  private lastSheet: string | null = null;
+
+  /** The sheet face to draw: only on expressive eyes, which know how (others show the fallback). */
+  private sheetFor(): string | null {
+    return this.face.eyes.options.expressive === true ? this.controller.sheetFace : null;
+  }
 
   /** At rest with nothing moving there is nothing to draw until the next blink, so the face sleeps till then. */
   private settled(): boolean {
@@ -293,6 +318,7 @@ export class FaceView {
     const [tx, ty] = c.targetLook;
     const target = MOUTHS[c.targetCode()];
     const near = (a: number, b: number) => Math.abs(a - b) < 0.002;
+    if (this.sheetFor() !== this.lastSheet) return false;
     return (
       near(this.eyeOpen, c.targetEyeOpen) &&
       near(this.eyeScale, c.targetEyeScale) &&
@@ -315,11 +341,12 @@ export class FaceView {
     const c = this.controller;
     const viseme = c.targetCode();
     const common = { mode: c.mode, viseme, compact: this.compact, palette: this.face.palette };
+    this.lastSheet = this.sheetFor();
     const elapsed = (performance.now() - this.start) / 1000;
     if (this.still)
-      return { ...common, eyeOpen: c.targetEyeOpen, eyeScale: 1, lips: MOUTHS[viseme], elapsed: 0, lid: c.sleeping ? SLEEPY_LID : 0, look: c.targetLook, glint: null, happy: c.targetHappy, frown: c.targetFrown };
+      return { ...common, eyeOpen: c.targetEyeOpen, eyeScale: 1, lips: MOUTHS[viseme], elapsed: 0, lid: c.sleeping ? SLEEPY_LID : 0, look: c.targetLook, glint: null, happy: c.targetHappy, frown: c.targetFrown, sheet: this.sheetFor() };
     const glint = c.waiting ? -Math.PI / 2 + ((elapsed / GLINT_TURN) % 1) * Math.PI * 2 : null;
-    return { ...common, eyeOpen: this.eyeOpen, eyeScale: this.eyeScale, lips: this.lips, elapsed, lid: this.lid, look: this.look, glint, happy: this.happy, frown: this.frown };
+    return { ...common, eyeOpen: this.eyeOpen, eyeScale: this.eyeScale, lips: this.lips, elapsed, lid: this.lid, look: this.look, glint, happy: this.happy, frown: this.frown, sheet: this.sheetFor() };
   }
 
   private resize(): void {

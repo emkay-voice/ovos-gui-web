@@ -13,7 +13,8 @@ export type Role =
   | 'visemes'
   | 'sleep'
   | 'awoken'
-  | 'expression';
+  | 'expression'
+  | 'unmatched';
 
 const SPEC: Record<string, Role> = {
   'ovos.listener.wakeword': 'listenStart',
@@ -24,7 +25,8 @@ const SPEC: Record<string, Role> = {
   'ovos.intent.handler.start': 'thinkStart',
   'ovos.intent.handler.complete': 'thinkEnd',
   'ovos.intent.handler.error': 'failed',
-  'ovos.intent.unmatched': 'thinkEnd',
+  // nothing could answer: thinking ends, and the face is sad for a moment
+  'ovos.intent.unmatched': 'unmatched',
   'ovos.utterance.handled': 'thinkEnd',
   'ovos.utterance.speak': 'thinkEnd',
   'ovos.audio.output.started': 'speakStart',

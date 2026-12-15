@@ -41,10 +41,11 @@ colours. [docs/FACE_PACKS.md](https://github.com/emkay-voice/ovos-gui-web/blob/m
 The `emkay` face keeps its eyes round: a lid to blink and when sleepy, a look up while thinking, the highlight
 spinning while it waits, ^^ when happy. The sheet below is where the expressions are going – each should read
 without its name. It is drawn in [emkay-voice/design](https://github.com/emkay-voice/design/tree/main/faces)
-(`tools/make_expressions.py`); ovos-gui-web draws blink, surprised, sleepy, listening, speaking, thinking, waiting,
-happy, sad, shy, skeptical, yawning and the four looks today. A skill may use **any name on the sheet**: one the face
-does not draw yet falls back along the sheet (proud → happy, crazy → dizzy → cross-eyed → surprised, evil →
-skeptical …) and becomes the real face when it is drawn.
+(`tools/make_expressions.py`); the `emkay` face draws **every face on the sheet** – laughing, proud, wink, singing, loving, dizzy, crazy, evil and the
+rest (`src/face/sheet.ts`). A face pack without expressive eyes gets the sheet's fallback instead (proud → happy,
+crazy → dizzy → cross-eyed → surprised, evil → skeptical …), so a skill can use any name on the sheet with any face.
+While Emkay speaks, the eyes keep the expression and the mouth follows the speech. When nothing could answer
+(`ovos.intent.unmatched`, legacy `complete_intent_failure`), the face is sad for a moment.
 
 ![The emkay face in every expression](https://raw.githubusercontent.com/emkay-voice/design/main/faces/emkay-expressions.png)
 

@@ -5,6 +5,7 @@
  * styles through `PackApi` and returns its manifest. The core registers the styles the bundled packs need.
  */
 import { CX, CY, Point, tracePath } from './visemes';
+import { SHEET, sheetTransform } from './sheet';
 
 export const FORMAT = 'ovos-face/1';
 
@@ -95,6 +96,8 @@ export interface FaceFrame {
   happy: number;
   /** 0..1: the smile turns flat, then down (sad); 0 when a frame leaves it out. */
   frown?: number;
+  /** A face from the expressions sheet (laughing, proud …), drawn by expressive eyes; null or left out otherwise. */
+  sheet?: string | null;
 }
 
 export interface EyeStyle {
@@ -225,6 +228,20 @@ export const faceMoves = (face: Face, mode: Mode) => Boolean(face.eyes.style.mov
 api.eyes('lens', {
   paint(ctx, eyes, f, o) {
     const expressive = o.expressive === true;
+    const sheet = expressive && f.sheet ? SHEET[f.sheet] : undefined;
+    if (sheet) {
+      ctx.save();
+      if (sheetTransform(ctx, eyes)) {
+        sheet.eyes(ctx, f.palette);
+        if (sheetMouth(f)) {
+          sheet.mouth?.(ctx, f.palette);
+          sheet.props?.(ctx, f.palette);
+        }
+        ctx.restore();
+        return;
+      }
+      ctx.restore();
+    }
     for (const slot of eyes) {
       const radius = slot.r * (57 / 71);
       const lw = slot.r * (28 / 71);
@@ -282,6 +299,9 @@ api.eyes('lens', {
   moves: () => false,
 });
 
+/** True when a sheet face draws the mouth too: not while speaking or listening, which keep their own mouth. */
+export const sheetMouth = (f: FaceFrame) => Boolean(f.sheet && SHEET[f.sheet]?.mouth && f.mode !== 'speaking' && f.mode !== 'listening');
+
 /** A grey ring and a white highlight arc of `sweep` radians starting at `from`. */
 function ring(ctx: CanvasRenderingContext2D, radius: number, f: FaceFrame, from: number, sweep: number): void {
   ctx.strokeStyle = f.palette.eyeDim;
@@ -318,7 +338,9 @@ api.mouth('outline', {
     ctx.save();
     ctx.translate(slot.x - CX * scale, slot.y - CY * scale);
     ctx.scale(scale, scale);
-    if (f.mode === 'listening') paintListenBars(ctx, f.elapsed, f.palette.accent);
+    if (sheetMouth(f)) {
+      // the sheet face drew it with the eyes
+    } else if (f.mode === 'listening') paintListenBars(ctx, f.elapsed, f.palette.accent);
     else {
       const smile = Number(o.lift ?? 0) + (f.mode === 'speaking' ? 0 : 12 * f.happy);
       // a frown takes the smile away and then bends the corners down
