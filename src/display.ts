@@ -72,12 +72,23 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   root.append(display);
   const shell = new Shell(display);
   let fullscreenOn = options.fullscreen !== false;
+  // A page in a frame of its own (SYSTEM_html: hygge's scenes) can't pass its taps on; it asks with
+  // parent.postMessage({type: "mycroft.mic.listen"}), as ovos-skill-hygge does: listen, and show the face.
+  const fromFrame = (e: MessageEvent) => {
+    const frame = [...page.querySelectorAll('iframe')].find((f) => f.contentWindow === e.source);
+    if (!frame || (e.data as { type?: string } | null)?.type !== 'mycroft.mic.listen') return;
+    if (display.classList.contains('fullscreen')) peek();
+    options.onTalk?.();
+  };
+  window.addEventListener('message', fromFrame);
   let peekTimer: ReturnType<typeof setTimeout> | undefined;
-  display.addEventListener('pointerdown', () => {
-    if (!display.classList.contains('fullscreen')) return;
+  const peek = () => {
     display.classList.add('peek');
     clearTimeout(peekTimer);
     peekTimer = setTimeout(() => display.classList.remove('peek'), PEEK_MS);
+  };
+  display.addEventListener('pointerdown', () => {
+    if (display.classList.contains('fullscreen')) peek();
   }, true);
 
   const told = new Set<string>();
@@ -222,6 +233,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     stop: () => {
       client.stop();
       shell.stop();
+      window.removeEventListener('message', fromFrame);
       display.remove();
     },
   };
