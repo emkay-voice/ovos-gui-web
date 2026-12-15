@@ -268,7 +268,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       else if (role === 'speakStart') speech.started();
       else if (role === 'visemes') speech.timing(frame.data.visemes);
       else if (role === 'speakEnd') speech.ended();
-      else if (role === 'listenStart' || role === 'thinkStart') speech.close();
+      else if (role === 'listenStart' || role === 'thinkStart' || role === 'stopped') speech.close();
       if (options.captions !== false && frame.eventName === 'ovos.utterance.speak' && typeof frame.data.utterance === 'string') {
         caption.textContent = frame.data.utterance;
         clearTimeout(captionTimer);

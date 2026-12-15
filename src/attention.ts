@@ -47,6 +47,9 @@ export class Attention {
       case 'thinkEnd':
         if (mode === 'thinking') this.settle(QUIET_AFTER_HANDLED);
         break;
+      case 'stopped':
+        if (mode === 'speaking' || mode === 'thinking') this.settle(QUIET_AFTER_HANDLED);
+        break;
       case 'unmatched':
         if (mode === 'thinking') this.settle(QUIET_AFTER_HANDLED);
         this.face.express('sad', UNMATCHED_SAD);
