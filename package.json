@@ -1,0 +1,23 @@
+{
+  "name": "ovos-gui-lite",
+  "version": "0.1.0",
+  "description": "A small, web-native OVOS GUI-1 client: the visage and Emkay faces on a canvas, the GUI-1 templates as HTML",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "preview": "vite preview",
+    "shots": "node tools/shots.mjs",
+    "measure": "node tools/measure.mjs"
+  },
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "jsdom": "^31.3.0",
+    "puppeteer-core": "^25.19.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "type": "module"
+}

@@ -1,0 +1,279 @@
+/**
+ * The gui-1.md 3.4 templates as plain HTML. A template turns the namespace's data into an element; a template this
+ * client does not know returns null, and the client declines it as a no-op (gui-1.md 6.5): the face stays.
+ * Keys follow the catalogue; a missing or mistyped key is reported through `ctx.fault` and the page shows what it has.
+ * Images must be http(s) URLs or `data:image/` URIs over GUI-1 (amendment G).
+ */
+import type { Json } from './gui1/frames';
+
+export interface TemplateContext {
+  /** Sends a page event as a GUI-1 `interaction` frame in this namespace. */
+  send: (event: string, data?: Json) => void;
+  fault: (message: string) => void;
+}
+
+type Template = (data: Json, ctx: TemplateContext) => HTMLElement;
+
+type Child = Node | string | null | undefined | false;
+
+export function h(tag: string, attrs: Record<string, string | boolean | ((e: Event) => void)> = {}, ...children: Child[]): HTMLElement {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (v === true) el.setAttribute(k, '');
+    else if (v !== false) el.setAttribute(k, v);
+  }
+  for (const c of children) if (c) el.append(c);
+  return el;
+}
+
+const text = (data: Json, key: string, ctx: TemplateContext, required = false): string | undefined => {
+  const v = data[key];
+  if (v === undefined || v === null) {
+    if (required) ctx.fault(`${key} is missing`);
+    return undefined;
+  }
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number' || typeof v === 'boolean') {
+    ctx.fault(`${key} should be a string`);
+    return String(v);
+  }
+  ctx.fault(`${key} should be a string`);
+  return undefined;
+};
+
+/** An image source GUI-1 allows, or undefined (reported) for anything else. */
+export function imageSrc(v: unknown, ctx: TemplateContext, key = 'image'): string | undefined {
+  if (v === undefined || v === null || v === '') return undefined;
+  if (typeof v === 'string' && (/^https?:\/\//.test(v) || v.startsWith('data:image/'))) return v;
+  ctx.fault(`${key} must be an http(s) URL or a data:image/ URI`);
+  return undefined;
+}
+
+const list = (data: Json, key: string, ctx: TemplateContext): Json[] => {
+  const v = data[key];
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v)) {
+    ctx.fault(`${key} should be a list`);
+    return [];
+  }
+  return v.filter((x): x is Json => x !== null && typeof x === 'object');
+};
+
+const title = (data: Json, ctx: TemplateContext) => {
+  const t = text(data, 'title', ctx);
+  return t ? h('h1', {}, t) : null;
+};
+
+const page = (kind: string, ...children: Child[]) => h('section', { class: `page ${kind}` }, ...children);
+
+const formatClock = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+/** Repaints `el` once a second while it is in the document. */
+function everySecond(el: HTMLElement, paint: () => void): HTMLElement {
+  paint();
+  const timer = setInterval(() => (el.isConnected ? paint() : clearInterval(timer)), 1000);
+  return el;
+}
+
+function remaining(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export const TEMPLATES: Record<string, Template> = {
+  SYSTEM_loading: (d, ctx) => page('loading', h('div', { class: 'spinner', 'aria-hidden': 'true' }), h('p', {}, text(d, 'label', ctx) ?? 'Loading…')),
+
+  SYSTEM_status: (d, ctx) => {
+    const ok = d.success !== false && d.status !== false;
+    return page('status', h('div', { class: `mark ${ok ? 'ok' : 'bad'}`, 'aria-hidden': 'true' }, ok ? '✓' : '✕'), h('p', {}, text(d, 'label', ctx) ?? ''));
+  },
+
+  SYSTEM_error: (d, ctx) =>
+    page('error', h('div', { class: 'mark bad', 'aria-hidden': 'true' }, '!'), h('h1', {}, text(d, 'label', ctx, true) ?? 'Something went wrong'), text(d, 'detail', ctx) && h('p', {}, text(d, 'detail', ctx)!)),
+
+  SYSTEM_text: (d, ctx) => page('text', title(d, ctx), h('p', { class: 'body' }, text(d, 'text', ctx, true) ?? '')),
+
+  SYSTEM_image: (d, ctx) => {
+    const src = imageSrc(d.image, ctx);
+    if (!src && d.image === undefined) ctx.fault('image is missing');
+    const fill = text(d, 'fill', ctx) ?? 'PreserveAspectFit';
+    const fit = /Crop/.test(fill) ? 'cover' : fill === 'Stretch' ? 'fill' : 'contain';
+    const bg = text(d, 'background_color', ctx);
+    return page(
+      'image',
+      title(d, ctx),
+      src ? h('img', { src, alt: text(d, 'caption', ctx) ?? '', style: `object-fit:${fit}${bg ? `;background:${bg}` : ''}` }) : h('p', { class: 'muted' }, 'Image unavailable'),
+      text(d, 'caption', ctx) && h('p', { class: 'caption' }, text(d, 'caption', ctx)!),
+    );
+  },
+
+  SYSTEM_list: (d, ctx) =>
+    page(
+      'list',
+      title(d, ctx),
+      h(
+        'ul',
+        {},
+        ...list(d, 'items', ctx).map((item) => {
+          const src = imageSrc(item.image, ctx);
+          const t = text(item, 'title', ctx, true);
+          const sub = text(item, 'subtitle', ctx);
+          return h('li', {}, src && h('img', { src, alt: '' }), h('div', {}, h('strong', {}, t ?? sub ?? ''), t && sub && h('span', {}, sub)));
+        }),
+      ),
+    ),
+
+  SYSTEM_grid: (d, ctx) =>
+    page(
+      'grid',
+      title(d, ctx),
+      h(
+        'div',
+        { class: 'tiles' },
+        ...list(d, 'items', ctx).map((item) => {
+          const src = imageSrc(item.image, ctx);
+          if (!src) ctx.fault('a grid item has no usable image');
+          return h('figure', {}, src ? h('img', { src, alt: '' }) : h('div', { class: 'plain' }), text(item, 'title', ctx) && h('figcaption', {}, text(item, 'title', ctx)!));
+        }),
+      ),
+    ),
+
+  SYSTEM_table: (d, ctx) => {
+    const columns = Array.isArray(d.columns) ? d.columns.map(String) : (ctx.fault('columns is missing'), []);
+    const rows = Array.isArray(d.rows) ? (d.rows as unknown[][]) : (ctx.fault('rows is missing'), []);
+    const fit = (r: unknown[]) => (columns.length ? Array.from({ length: columns.length }, (_, i) => r[i] ?? '') : r);
+    return page(
+      'table',
+      title(d, ctx),
+      h(
+        'div',
+        { class: 'scroll' },
+        h(
+          'table',
+          {},
+          columns.length ? h('thead', {}, h('tr', {}, ...columns.map((c) => h('th', { scope: 'col' }, c)))) : null,
+          h('tbody', {}, ...(rows.length ? rows.map((r) => h('tr', {}, ...fit(Array.isArray(r) ? r : [r]).map((c) => h('td', {}, String(c))))) : [h('tr', {}, h('td', {}, 'No rows'))])),
+        ),
+      ),
+    );
+  },
+
+  // Raw passthrough (gui-1.md 3.6, discouraged): sandboxed, no scripts reach this page.
+  SYSTEM_html: (d, ctx) => page('frame', h('iframe', { sandbox: 'allow-scripts', srcdoc: text(d, 'html', ctx, true) ?? '', title: 'Skill page' })),
+  SYSTEM_url: (d, ctx) => {
+    const url = text(d, 'url', ctx, true) ?? '';
+    return page('frame', /^https?:\/\//.test(url) ? h('iframe', { sandbox: 'allow-scripts allow-same-origin', src: url, title: 'Web page' }) : h('p', { class: 'muted' }, 'Page unavailable'));
+  },
+
+  SYSTEM_clock: () => {
+    const time = h('time', { class: 'big' });
+    return page('clock', everySecond(time, () => (time.textContent = formatClock(new Date()))));
+  },
+
+  SYSTEM_timer: (d, ctx) => {
+    const end = typeof d.end_time === 'number' ? d.end_time : (ctx.fault('end_time is missing'), NaN);
+    const up = d.count_up === true;
+    const left = h('time', { class: 'big' });
+    return page(
+      'timer',
+      text(d, 'label', ctx) && h('h1', {}, text(d, 'label', ctx)!),
+      everySecond(left, () => {
+        if (Number.isNaN(end)) return void (left.textContent = '--:--');
+        const s = end - Date.now() / 1000;
+        left.textContent = up ? remaining(Math.max(0, -s)) : s > 0 ? remaining(s) : `Time's up +${remaining(-s)}`;
+      }),
+    );
+  },
+
+  SYSTEM_weather: (d, ctx) => {
+    const temp = d.current_temp;
+    if (temp === undefined) ctx.fault('current_temp is missing');
+    const icon = imageSrc(d.icon, ctx, 'icon');
+    const forecast = list(d, 'forecast', ctx).slice(0, 3);
+    return page(
+      'weather',
+      text(d, 'location', ctx) && h('h1', {}, text(d, 'location', ctx)!),
+      h('div', { class: 'now' }, icon && h('img', { src: icon, alt: '' }), h('span', { class: 'big' }, temp === undefined ? '' : `${temp}°`)),
+      h('p', {}, text(d, 'condition', ctx, true) ?? ''),
+      (d.min_temp !== undefined || d.max_temp !== undefined) && h('p', { class: 'muted' }, `${d.min_temp ?? '–'}° / ${d.max_temp ?? '–'}°`),
+      forecast.length > 0 && h('ul', { class: 'forecast' }, ...forecast.map((f) => h('li', {}, h('strong', {}, typeof f.time === 'number' ? new Date(f.time * 1000).toLocaleDateString([], { weekday: 'short' }) : ''), `${f.min_temp ?? ''}°–${f.max_temp ?? ''}°`))),
+    );
+  },
+
+  SYSTEM_audio_player: (d, ctx) => {
+    const src = imageSrc(d.image, ctx);
+    const playing = d.playing === true;
+    const sub = [text(d, 'artist', ctx), text(d, 'album', ctx)].filter(Boolean).join(' · ');
+    const button = h('button', { class: 'round', 'aria-label': playing ? 'Pause' : 'Play', onclick: () => ctx.send(playing ? 'ovos.common_play.pause' : 'ovos.common_play.resume') }, playing ? '❚❚' : '▶');
+    return page('player', src ? h('img', { src, alt: '' }) : h('div', { class: 'cover' }), h('h1', {}, text(d, 'title', ctx, true) ?? ''), sub && h('p', {}, sub), button);
+  },
+
+  SYSTEM_video_player: (d, ctx) => page('player', h('div', { class: 'cover' }, '▶'), h('h1', {}, text(d, 'title', ctx) ?? String(d.uri ?? '').split('/').pop() ?? ''), h('p', { class: 'muted' }, 'Video is not shown on this display.')),
+
+  SYSTEM_media_player: (d, ctx) => TEMPLATES.SYSTEM_audio_player({ title: d.media_title, artist: d.media_artist, album: d.media_album, image: d.media_image, playing: d.media_playback_state === 'playing' || d.media_playback_state === 1 }, ctx),
+
+  SYSTEM_map: (d, ctx) => {
+    const lat = Number(d.latitude),
+      lon = Number(d.longitude);
+    const ok = Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+    if (!ok) ctx.fault('latitude or longitude out of range');
+    return page('map', h('div', { class: 'mark', 'aria-hidden': 'true' }, '⌖'), h('h1', {}, text(d, 'label', ctx) ?? ''), h('p', { class: 'muted' }, ok ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : 'Location unavailable'));
+  },
+
+  // Interactive companions (amendment A, drafted): replies go back as `interaction` frames.
+  SYSTEM_confirm: (d, ctx) =>
+    page(
+      'confirm',
+      h('h1', {}, text(d, 'question', ctx, true) ?? ''),
+      h(
+        'div',
+        { class: 'answers' },
+        h('button', { onclick: () => ctx.send('confirm', { answer: true }) }, text(d, 'yes_label', ctx) ?? 'Yes'),
+        h('button', { onclick: () => ctx.send('confirm', { answer: false }) }, text(d, 'no_label', ctx) ?? 'No'),
+      ),
+    ),
+
+  SYSTEM_select: (d, ctx) =>
+    page(
+      'select',
+      h('h1', {}, text(d, 'prompt', ctx, true) ?? ''),
+      h(
+        'div',
+        { class: 'answers column' },
+        ...list(d, 'items', ctx)
+          .filter((item) => {
+            const ok = typeof item.label === 'string' && (typeof item.value === 'string' || typeof item.value === 'number');
+            if (!ok) ctx.fault('a select item needs a label and a string or number value');
+            return ok;
+          })
+          .map((item) => {
+            const src = imageSrc(item.image, ctx);
+            return h('button', { onclick: () => ctx.send('select', { value: item.value as string }) }, src && h('img', { src, alt: '' }), String(item.label));
+          }),
+      ),
+    ),
+
+  SYSTEM_input: (d, ctx) => {
+    const field = h('input', { type: d.secret === true ? 'password' : 'text', id: 'answer', placeholder: text(d, 'placeholder', ctx) ?? '', autocomplete: 'off' }) as HTMLInputElement;
+    const form = h(
+      'form',
+      { onsubmit: (e: Event) => (e.preventDefault(), ctx.send('input', { text: field.value })) },
+      h('label', { for: 'answer' }, text(d, 'prompt', ctx, true) ?? ''),
+      field,
+      h('button', { type: 'submit' }, 'Send'),
+    );
+    return page('input', form);
+  },
+};
+
+/** Templates where the face itself is the page: shown full size, not as the badge. */
+export const FACE_TEMPLATES = new Set(['SYSTEM_face']);
+
+TEMPLATES.SYSTEM_animated_image = TEMPLATES.SYSTEM_image;
+
+export function render(template: string, data: Json, ctx: TemplateContext): HTMLElement | null {
+  const make = TEMPLATES[template];
+  return make ? make(data, ctx) : null;
+}

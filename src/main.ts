@@ -1,0 +1,77 @@
+/**
+ * The page: reads its settings from the address and mounts one display.
+ *
+ *   ?bus=ws://host:18182/gui1   a GUI-1 adapter (ovos-gui-plugin-visage); without it the demo plays
+ *   &core=ws://host:8181/core    the core bus for tap to talk (default: the bus host, port 8181)
+ *   &face=emkay|visage           &session=default      &captions=0
+ */
+import './style.css';
+import { WebSocketTransport } from './gui1/client';
+import { ReplayTransport, parseJsonLines } from './gui1/replay';
+import { mount } from './display';
+
+const params = new URLSearchParams(location.search);
+const bus = params.get('bus');
+const face = params.get('face') ?? 'emkay';
+const sessionId = params.get('session') ?? 'default';
+
+const say = (msg: string) => console.warn(`ovos-gui-lite: ${msg}`);
+
+function coreBusUrl(): string | null {
+  if (params.get('core')) return params.get('core');
+  if (!bus) return null;
+  const u = new URL(bus);
+  return `ws://${u.hostname}:8181/core`;
+}
+
+/** Tap to talk: `mycroft.mic.listen` on the core bus, which the listener answers by opening the microphone. */
+function talk(): void {
+  const url = coreBusUrl();
+  if (!url) return void toast('Demo: a tap asks OVOS to listen');
+  const ws = new WebSocket(url);
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: 'mycroft.mic.listen', data: {}, context: { source: 'ovos-gui-lite' } }));
+    ws.close();
+  };
+  ws.onerror = () => say(`could not reach the core bus at ${url}`);
+}
+
+const toastEl = document.createElement('div');
+toastEl.className = 'toast';
+toastEl.setAttribute('role', 'status');
+document.body.append(toastEl);
+let toastTimer: ReturnType<typeof setTimeout>;
+function toast(text: string): void {
+  toastEl.textContent = text;
+  toastEl.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('on'), 2500);
+}
+
+async function demoFrames() {
+  const base = import.meta.env.BASE_URL;
+  const files = ['full_demo', 'system_confirm', 'system_select', 'system_input'];
+  const texts = await Promise.all(files.map((f) => fetch(`${base}demo/${f}.jsonl`).then((r) => r.text())));
+  return texts.flatMap((t) => [...parseJsonLines(t), { type: 'idle', session_id: sessionId }]);
+}
+
+const root = document.getElementById('app')!;
+
+function start() {
+  const display = mount(root, {
+    face,
+    sessionId,
+    captions: params.get('captions') !== '0',
+    onTalk: talk,
+    onFault: say,
+    onSent: (f) => toast(`Sent ${String(f.event ?? f.type)} ${JSON.stringify(f.data ?? {})}`),
+    transport: () =>
+      bus
+        ? new WebSocketTransport(bus)
+        : new ReplayTransport(demoFrames, { sessionId, loop: true, holdMs: Number(params.get('hold') ?? 3500) }),
+  });
+  (window as unknown as { gui1: unknown }).gui1 = display;
+  performance.mark('gui1-face-ready');
+}
+
+start();

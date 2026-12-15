@@ -1,0 +1,28 @@
+{
+  "cpu": 1,
+  "net": "none",
+  "runs": 3,
+  "results": {
+    "lite-rest": {
+      "downloadedKB": 18,
+      "requests": 8,
+      "firstPaintMs": 138,
+      "restCpuMsPerSecond": 39,
+      "jsHeapMB": 2
+    },
+    "lite-demo": {
+      "downloadedKB": 18,
+      "requests": 8,
+      "firstPaintMs": 129,
+      "restCpuMsPerSecond": 41,
+      "jsHeapMB": 2
+    },
+    "visage": {
+      "downloadedKB": 2553,
+      "requests": 12,
+      "firstPaintMs": 1583,
+      "restCpuMsPerSecond": 814,
+      "jsHeapMB": 20.2
+    }
+  }
+}

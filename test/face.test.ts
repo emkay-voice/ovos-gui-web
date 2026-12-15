@@ -1,0 +1,59 @@
+import { describe, expect, it, vi } from 'vitest';
+import { Attention } from '../src/attention';
+import { FaceController } from '../src/face/face';
+import { FACES } from '../src/face/faces';
+import { LIP_POINTS, MOUTHS, REST, visemeAt } from '../src/face/visemes';
+import { statusRole } from '../src/status';
+
+describe('visemes', () => {
+  it('every shape has the same point count, so any two tween', () => {
+    for (const pts of Object.values(MOUTHS)) expect(pts.length).toBe(2 * LIP_POINTS - 2);
+  });
+  it('times codes by cumulative end and treats unknown codes as rest', () => {
+    const v = [['0', 0.1], ['9', 0.2], ['2', 0.3]];
+    expect(visemeAt(v, 0.05)).toBe(0);
+    expect(visemeAt(v, 0.15)).toBe(REST);
+    expect(visemeAt(v, 0.25)).toBe(2);
+    expect(visemeAt(v, 0.4)).toBeNull();
+  });
+});
+
+describe('status topics', () => {
+  it('maps spec names and legacy aliases alike', () => {
+    expect(statusRole('ovos.listener.record.started')).toBe('listenStart');
+    expect(statusRole('recognizer_loop:record_begin')).toBe('listenStart');
+    expect(statusRole('enclosure.mouth.viseme_list')).toBe('visemes');
+    expect(statusRole('gui.ambient.weather')).toBeUndefined();
+  });
+});
+
+describe('attention', () => {
+  it('listens, thinks, speaks and settles', () => {
+    vi.useFakeTimers();
+    const face = new FaceController(() => Date.now());
+    const a = new Attention(face, () => {});
+    a.handle('ovos.listener.record.started', {});
+    expect(face.mode).toBe('listening');
+    a.handle('ovos.listener.record.ended', {});
+    expect(face.mode).toBe('thinking');
+    expect(face.targetEyeOpen).toBeLessThan(1);
+    a.handle('ovos.audio.output.started', {});
+    a.handle('ovos.audio.output.visemes', { visemes: [['0', 10]] });
+    expect(face.targetCode()).toBe(0);
+    a.handle('ovos.audio.output.ended', {});
+    expect(face.mode).toBe('rest');
+    vi.advanceTimersByTime(1500);
+    expect(a.shown).toBe(false);
+    vi.useRealTimers();
+  });
+});
+
+describe('the emkay face', () => {
+  it('puts the parts where the Emkay app icon has them', () => {
+    const f = FACES.emkay;
+    expect(f.eyes[1].x - f.eyes[0].x).toBe(180 * 1.25);
+    expect(f.eyes[0].r * (57 / 71)).toBeCloseTo(56 * 1.25);
+    expect(f.mouth.w * (112 / 200)).toBeCloseTo(140 * 1.25);
+    expect(f.badgeCorner! / (2 * f.badgeRadius)).toBeCloseTo(96 / 512);
+  });
+});

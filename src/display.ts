@@ -1,0 +1,134 @@
+/**
+ * One display: the face, the page for the active namespace and the captions, driven by a GUI-1 client. `mount` puts
+ * it into any element, so a host page (Emkay) can run it in its own DOM with no iframe.
+ */
+import { Attention } from './attention';
+import { FaceController, FaceView } from './face/face';
+import { FACES } from './face/faces';
+import { Gui1Client, Transport } from './gui1/client';
+import { Frame, Json, focusFrame, interactionFrame } from './gui1/frames';
+import { GuiState } from './state';
+import { FACE_TEMPLATES, h, render } from './templates';
+
+export interface DisplayOptions {
+  transport: () => Transport;
+  sessionId?: string;
+  face?: string;
+  /** Called on a tap on the face: ask OVOS to listen (a core bus `mycroft.mic.listen`). */
+  onTalk?: () => void;
+  captions?: boolean;
+  onFault?: (message: string) => void;
+  /** Every client -> server frame, after it is sent. */
+  onSent?: (frame: Json) => void;
+}
+
+export interface Display {
+  client: Gui1Client;
+  state: GuiState;
+  face: FaceController;
+  setFace(name: string): void;
+  stop(): void;
+}
+
+export function mount(root: HTMLElement, options: DisplayOptions): Display {
+  const canvas = h('canvas', { 'aria-hidden': 'true' }) as HTMLCanvasElement;
+  const talk = h('button', { class: 'face', 'aria-label': 'Talk', onclick: () => options.onTalk?.() }, canvas);
+  const page = h('div', { class: 'page-area', 'aria-live': 'polite' });
+  const caption = h('p', { class: 'caption-line', 'aria-live': 'polite' });
+  const dot = h('span', { class: 'link', role: 'status', 'aria-label': 'Not connected' });
+  const display = h('div', { class: 'gui1-display resting' }, page, talk, caption, dot);
+  root.append(display);
+
+  const told = new Set<string>();
+  const fault = (message: string) => {
+    if (told.has(message)) return;
+    told.add(message);
+    options.onFault?.(message);
+  };
+
+  const controller = new FaceController();
+  const view = new FaceView(canvas, controller, FACES[options.face ?? 'emkay'] ?? FACES.emkay);
+  const state = new GuiState();
+  // Wide screens show the page beside a full face; narrow ones show the face as a badge over the page.
+  const wide = matchMedia('(min-aspect-ratio: 4/3) and (min-width: 720px)');
+  wide.addEventListener('change', () => refresh());
+  let shownKey = '';
+  let captionTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const refresh = () => {
+    const ns = state.current;
+    const asPage = ns && ns.template && !FACE_TEMPLATES.has(ns.template);
+    const key = ns ? `${ns.skillId}|${ns.template}|${JSON.stringify(ns.data)}` : '';
+    if (key !== shownKey) {
+      shownKey = key;
+      const el =
+        asPage &&
+        render(ns.template!, ns.data, {
+          send: (event, data = {}) => send(interactionFrame(ns.skillId, event, data)),
+          fault: (m) => fault(`${ns.template}: ${m}`),
+        });
+      if (asPage && !el) fault(`${ns.template}: not a template this display renders; declined`);
+      page.replaceChildren(...(el ? [el] : []));
+      if (ns?.template === 'SYSTEM_face') controller.sleeping = Boolean(ns.data.sleeping);
+    }
+    const content = page.childElementCount > 0;
+    display.classList.toggle('content', content);
+    display.classList.toggle('resting', !content);
+    view.compact = content && !wide.matches;
+    view.sync();
+    view.draw();
+  };
+
+  const attention = new Attention(controller, () => {
+    display.dataset.mode = controller.mode;
+    view.sync();
+  });
+
+  const send = (frame: Json) => {
+    if (client.send(frame)) options.onSent?.(frame);
+    else fault('not connected; the answer was not sent');
+  };
+
+  const onFrame = (frame: Frame) => {
+    state.apply(frame);
+    if (frame.type === 'status') {
+      attention.handle(frame.eventName, frame.data);
+      if (options.captions !== false && frame.eventName === 'ovos.utterance.speak' && typeof frame.data.utterance === 'string') {
+        caption.textContent = frame.data.utterance;
+        clearTimeout(captionTimer);
+        captionTimer = setTimeout(() => (caption.textContent = ''), 6000);
+      }
+      return;
+    }
+    refresh();
+    // A touch on the page keeps the namespace from timing out (gui.page.focus on the active entry).
+    const ns = state.current;
+    if (frame.type === 'template' && ns?.entry) page.onpointerdown = () => send(focusFrame(ns.skillId, ns.entry!.index));
+  };
+
+  const client = new Gui1Client(options.transport, {
+    sessionId: options.sessionId,
+    onFrame,
+    onFault: fault,
+    onStatus: (up) => {
+      dot.classList.toggle('up', up);
+      dot.setAttribute('aria-label', up ? 'Connected' : 'Not connected');
+    },
+  });
+  void client.connect();
+  refresh();
+
+  return {
+    client,
+    state,
+    face: controller,
+    setFace: (name) => {
+      view.face = FACES[name] ?? view.face;
+      view.draw();
+    },
+    stop: () => {
+      client.stop();
+      display.remove();
+    },
+  };
+}
