@@ -9,7 +9,6 @@ import { SpeechPage, type SpeechMode } from './speech';
 import { Shell } from './shell';
 import { checkPage, pageTemplate } from './pages';
 import { registerSkillPage } from './skills';
-import { TEMPLATES } from './templates';
 import { statusRole } from './status';
 import { Gui1Client, Transport } from './gui1/client';
 import { Frame, Json, focusFrame, interactionFrame } from './gui1/frames';
@@ -146,8 +145,9 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   const asked = new Set<string>();
   const askPage = (skillId: string, template: string): boolean => {
     const key = `${skillId}/${template}`;
-    // a skill's own page comes before a drawing this client brings for it (skills.ts), so it is asked for too
-    if (!options.pageSource || asked.has(key) || TEMPLATES[template] || template.startsWith('SYSTEM_')) return false;
+    // a skill's own page comes before a drawing this client brings for it (skills.ts), so it is asked for too –
+    // and before a GUI-1 template (a skill can ship web/SYSTEM_image.json for its own picture page, say), once
+    if (!options.pageSource || asked.has(key) || template === 'SYSTEM_page') return false;
     asked.add(key);
     options
       .pageSource(skillId, template)

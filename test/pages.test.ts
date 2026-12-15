@@ -37,6 +37,19 @@ describe('pages as data (ovos-page/1)', () => {
     expect(sent).toEqual([['more', { place: 'Kvistgård' }]]);
   });
 
+  it('taps a list item with an event, and lights the ones that are on (a grid of instruments)', () => {
+    sent = [];
+    const page = { format: 'ovos-page/1', children: [{ type: 'list', style: 'grid', each: '{{band}}',
+      item: { title: '{{.icon}}', label: '{{.name}}', on: '{{.on}}', event: 'toggle', data: { part: '{{.part}}' } } }] };
+    const el = renderPage(checkPage(page), { band: [{ part: 'drums', name: 'Drums', icon: 'D', on: true }, { part: 'bass', name: 'Bass', icon: 'B', on: false }] }, ctx);
+    const items = el.querySelectorAll('li');
+    expect(el.querySelector('ul')!.className).toBe('p-grid');
+    expect(items[0].className).toBe('tap on');
+    expect(items[1].getAttribute('aria-pressed')).toBe('false');
+    (items[1] as HTMLElement).click();
+    expect(sent).toEqual([['toggle', { part: 'bass' }]]);
+  });
+
   it('comes in the data as SYSTEM_page, and refuses what is not a page', () => {
     faults = [];
     const el = render('SYSTEM_page', { page: forecast, location: 'Here', temp: 1, days: [] }, ctx, 'a.skill')!;

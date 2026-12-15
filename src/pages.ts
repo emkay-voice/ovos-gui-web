@@ -81,15 +81,30 @@ const BLOCKS: Record<string, Block> = {
     const each = bind(n.each, s);
     const items = Array.isArray(each) ? each : [];
     const item = (n.item ?? {}) as Json;
+    const cls = n.style === 'tiles' ? 'forecast' : n.style === 'grid' ? 'p-grid' : 'p-list';
     return h(
       'ul',
-      { class: n.style === 'tiles' ? 'forecast' : 'p-list' },
+      { class: cls },
       ...items.map((x) => {
         const scope = [x as Json, ...s];
         const img = item.image !== undefined ? imageSrc(bind(item.image, scope), ctx, 'image') : undefined;
+        // an item with an `event` is tapped like a button; `on` lights it (an instrument that plays, a chosen one)
+        const on = item.on !== undefined && truthy(bind(item.on, scope));
+        const attrs: Record<string, string | ((e: Event) => void)> = on ? { class: 'on' } : {};
+        if (item.event !== undefined) {
+          const data = (item.data ?? {}) as Json;
+          const bound = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, bind(v, scope)])) as Json;
+          const send = () => ctx.send(String(item.event), bound);
+          Object.assign(attrs, { role: 'button', tabindex: '0', class: `tap${on ? ' on' : ''}`, onclick: send,
+            onkeydown: (e: Event) => {
+              const k = (e as KeyboardEvent).key;
+              if (k === 'Enter' || k === ' ') { e.preventDefault(); send(); }
+            } });
+          if (item.on !== undefined) attrs['aria-pressed'] = String(on);
+        }
         return h(
           'li',
-          {},
+          attrs,
           img && h('img', { src: img, alt: '' }),
           item.label !== undefined && h('span', { class: 'label' }, str(item.label, scope)),
           h('strong', {}, str(item.title, scope)),

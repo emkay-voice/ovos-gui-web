@@ -147,3 +147,13 @@ th { color: var(--muted); font-weight: 600; }
   @media (prefers-reduced-motion: reduce) { .face { transition: none; } .spinner { animation: none; } }
 }
 @keyframes spin { to { transform: rotate(1turn); } }
+
+/* a page's list as a grid of tiles; a tile with an event is tapped, one that is `on` is lit (pages.ts) */
+.p-grid { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.p-grid li { background: var(--card); border-radius: 16px; padding: 12px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.p-grid li strong { font-size: 1.9em; line-height: 1.1; }
+.p-grid li .label { color: var(--muted); font-size: .9em; }
+li.tap { cursor: pointer; user-select: none; transition: background .15s, box-shadow .15s, opacity .15s; }
+li.tap:not(.on) { opacity: .55; }
+li.tap.on { box-shadow: inset 0 0 0 3px var(--accent); opacity: 1; }
+li.tap:active { transform: scale(.97); }

@@ -25,6 +25,8 @@ ovos-gui-web looks in this order, for a page a skill shows:
 1. **The skill's own page.** A skill ships `gui/web/<Page>.json` next to `gui/qt5/<Page>.qml`. OVOS copies every
    folder in a skill's `gui/` to its GUI cache, so the file is at `<cache>/<skill_id>/web/<Page>.json`; the host
    hands it over (`mount(…, { pageSource })`, or `pagesOverHttp(base)` for a device that serves the cache).
+   This goes for the GUI-1 templates too: a skill that shows `SYSTEM_ImageFrame` can ship `web/SYSTEM_image.json`
+   for a richer page on ovos-gui-web, while other GUIs still show its picture.
 2. **A page ovos-gui-web brings** for the skills OVOS ships with (`src/skills.ts`): clock, weather, timers, OCP.
 3. **The readable default**: an image, or a title and a text, from the data. With nothing to read the face stays.
 
@@ -48,7 +50,7 @@ That needs nothing on disk – handy for a quick screen from a script or Emkay B
 | `big` | `text` | a big number or word – a time, a temperature |
 | `image` | `src`, `alt`, `fit: "contain" \| "cover"` | http(s) or `data:image/` only, as GUI-1 asks |
 | `chips` | `items: [{value, label}]` | small cards in a row |
-| `list` | `each`, `item: {label, title, subtitle, image}`, `style: "tiles"` | one entry per element; tiles sit in a row |
+| `list` | `each`, `item: {label, title, subtitle, image, on, event, data}`, `style: "tiles" \| "grid"` | one entry per element; tiles sit in a row, a grid wraps three to a row. An item with `event` is tapped like a button (sends `event` with its `data`, bound); `on` lights it – an instrument that plays, a chosen answer |
 | `row`, `column` | `children` | layout |
 | `buttons` | `children` | a row of buttons |
 | `button` | `label`, `event`, `data` | sends `event` with `data` (bound) back to the skill, as a QML page's `triggerGuiEvent` does |
