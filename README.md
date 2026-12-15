@@ -123,6 +123,11 @@ The raw results are in `docs/measure-*.json`.
   `ovos-skill-hygge` and `ovos-skill-photo-frame` until they say it themselves. A touch shows the face for a moment, to
   talk. A host can turn it off (`mount(…, { fullscreen: false })` or `setFullscreen(false)`): then the face stays as the
   badge over them.
+- **Shell places** (`src/shell.ts`, issue #1). `display.shell` has six places around the page – the four corners,
+  the top and the bottom – for a host's own icons and bars: `shell.icon('top-right', { label, icon, onClick })` or
+  `shell.place('bottom', element)`. What is placed sets the free edges (`--gui1-inset-top` / `-bottom`), measured, so
+  the page and the badge keep clear of it; an empty edge is left to the host. Panels behind an icon and shell packs as
+  data come next.
 - **Tap to talk.** A tap on the face sends `mycroft.mic.listen` on the core bus, as visage does.
 
 Not done: media transport beyond play and pause, video, a real map, several pages per namespace (`focus` only keeps a

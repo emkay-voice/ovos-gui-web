@@ -4,6 +4,6 @@ html, body { margin: 0; height: 100%; background: #000; color: #f5f5f5; font-fam
 :root { --card: #141b24; --line: #2c3846; --ink: #f5f5f5; }
 .toast { position: fixed; left: 50%; top: 16px; transform: translate(-50%, calc(-100% - 24px)); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 10px 18px; font-size: 14px; transition: transform .2s; max-width: 90vw; }
 .toast.on { transform: translate(-50%, 0); }
-.face-picker { position: fixed; top: 10px; left: 10px; z-index: 2; font: 14px system-ui; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; opacity: .7; }
+.face-picker { font: 14px system-ui; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; opacity: .7; }
 .face-picker:hover, .face-picker:focus { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }

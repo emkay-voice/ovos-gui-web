@@ -6,6 +6,7 @@ import { Attention } from './attention';
 import { FaceController, FaceView } from './face/face';
 import { bundledFace, loadFace } from './face/packs';
 import { SpeechPage, type SpeechMode } from './speech';
+import { Shell } from './shell';
 import { statusRole } from './status';
 import { Gui1Client, Transport } from './gui1/client';
 import { Frame, Json, focusFrame, interactionFrame } from './gui1/frames';
@@ -41,6 +42,8 @@ export interface Display {
   setFullscreen(on: boolean): void;
   /** When to show what is said. */
   setSpeech(mode: SpeechMode): void;
+  /** The places around the page for the host's own icons and bars (corners, top, bottom); they set the free edges. */
+  shell: Shell;
   stop(): void;
 }
 
@@ -59,6 +62,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   const dot = h('span', { class: 'link', role: 'status', 'aria-label': 'Not connected' });
   const display = h('div', { class: 'gui1-display resting' }, page, talk, caption, dot);
   root.append(display);
+  const shell = new Shell(display);
   let fullscreenOn = options.fullscreen !== false;
   let peekTimer: ReturnType<typeof setTimeout> | undefined;
   display.addEventListener('pointerdown', () => {
@@ -176,6 +180,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     state,
     face: controller,
     setFace,
+    shell,
     setSpeech: (mode: SpeechMode) => {
       speech.mode = mode;
       if (mode === 'off') speech.close();
@@ -186,6 +191,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     },
     stop: () => {
       client.stop();
+      shell.stop();
       display.remove();
     },
   };

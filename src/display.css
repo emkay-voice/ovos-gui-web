@@ -42,6 +42,20 @@
 &.fullscreen .face { opacity: 0; pointer-events: none; transition: opacity .3s; }
 &.fullscreen.peek .face { opacity: 1; pointer-events: auto; inset: auto calc(16px + var(--gui1-inset-right, 0px)) calc(16px + var(--gui1-inset-bottom, 0px)) auto; width: clamp(64px, 16vmin, 128px); height: clamp(64px, 16vmin, 128px); }
 &.fullscreen .link { display: none; }
+
+/* The shell's places (shell.ts): corners, top and bottom, above the page and the face. */
+.slot { position: absolute; z-index: 3; display: flex; gap: 8px; align-items: center; pointer-events: none; }
+.slot > * { pointer-events: auto; }
+.slot:empty { display: none; }
+.slot-top-left { top: 10px; left: 10px; } .slot-top-right { top: 10px; right: 10px; } .slot-top { top: 10px; left: 50%; transform: translateX(-50%); }
+.slot-bottom-left { bottom: 10px; left: 10px; } .slot-bottom-right { bottom: 10px; right: 10px; } .slot-bottom { bottom: 10px; left: 50%; transform: translateX(-50%); }
+.shell-icon { position: relative; width: 46px; height: 46px; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: rgba(20, 27, 36, .85); font-size: 22px; }
+.shell-icon img { width: 26px; height: 26px; }
+.shell-icon.badged::after { content: ''; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+/* A screensaver is clean: the places show again for a moment after a touch, with the face. */
+&.fullscreen:not(.peek) .slot { display: none; }
+/* The connection dot gives way to an icon in the top-right place. */
+&:has(.slot-top-right:not(:empty)) .link { top: auto; right: auto; bottom: 10px; left: 10px; }
 .speech { justify-content: flex-end; gap: .6em; font-size: clamp(20px, 3.4vmin, 32px); }
 /* Narrow: the last line stays clear of the face's badge in the corner. */
 &.content .speech { padding-bottom: calc(var(--pad) + var(--gui1-inset-bottom, 0px) + clamp(64px, 16vmin, 128px) + 8px); }

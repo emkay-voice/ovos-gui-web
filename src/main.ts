@@ -84,10 +84,11 @@ function start() {
   if (!bus && !legacy) {
     const picker = document.createElement('select');
     picker.className = 'face-picker';
+    // in the shell's top-left place, so the page keeps clear of it
     picker.setAttribute('aria-label', 'Face');
     for (const name of bundledFaces) picker.append(new Option(name, name, name === face, name === face));
     picker.onchange = () => display.setFace(picker.value).catch((e) => toast(String(e.message)));
-    document.body.append(picker);
+    display.shell.place('top-left', picker);
   }
   performance.mark('gui1-face-ready');
 }
