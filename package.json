@@ -8,7 +8,8 @@
     "build": "tsc -p . && vite build",
     "preview": "vite preview",
     "shots": "node tools/shots.mjs",
-    "measure": "node tools/measure.mjs"
+    "measure": "node tools/measure.mjs",
+    "e2e": "node e2e/run.mjs dist e2e-shots"
   },
   "license": "Apache-2.0",
   "devDependencies": {

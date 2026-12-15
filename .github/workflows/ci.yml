@@ -29,9 +29,34 @@ jobs:
         with:
           path: dist
 
+  e2e:
+    # The built client against a real OVOS GUI stack: ovos-messagebus, ovos-gui and visage's GUI-1 adapter.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r e2e/requirements.txt
+      - run: npm ci
+      - run: npm run build
+      - run: e2e/stack.sh
+      - run: node e2e/run.mjs dist e2e-shots
+      - if: failure()
+        run: tail -50 /tmp/ovos-gui.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-shots
+          path: e2e-shots
+
   pages:
     if: github.ref == 'refs/heads/main'
-    needs: test
+    needs: [test, e2e]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

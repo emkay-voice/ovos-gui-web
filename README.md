@@ -31,6 +31,29 @@ colours. [docs/FACE_PACKS.md](docs/FACE_PACKS.md) describes the format, `ovos-fa
   `?face=https://example.org/owl/pack.json`.
 - **Code packs** add new styles. They load only from the page's own origin or from an origin the host trusts.
 
+## Tested against a real OVOS
+
+`e2e/` runs the built client in headless Chrome against a real OVOS GUI stack. The stack is `ovos-messagebus`,
+`ovos-gui` 1.6 and visage's GUI-1 adapter `ovos-gui-plugin-visage`, pinned in `e2e/requirements.txt`.
+`e2e/skill.py` plays a skill and the listener with OVOS' own `GUIInterface` and bus messages. It covers:
+
+- the GUI-1 handshake;
+- a tap on the face reaching the bus as `mycroft.mic.listen`;
+- the listening, thinking and speaking face;
+- `show_text` and a `SYSTEM_list` built from `gui[...]` values;
+- a `SYSTEM_confirm` answer arriving back at the skill as `gui.interaction`;
+- the resting face after `release`.
+
+It runs in CI on every push.
+
+```sh
+pip install -r e2e/requirements.txt
+e2e/stack.sh          # starts ovos-messagebus and ovos-gui with the adapter
+npm run build && npm run e2e
+```
+
+![The end-to-end run: rest, listening, thinking, a text page, a list while speaking, and a confirm question](docs/e2e.png)
+
 ## Measured
 
 `npm run measure` serves both builds with gzip and opens them in headless Chrome (480 × 800). It records what the
