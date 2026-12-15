@@ -11,7 +11,7 @@ found here goes back to visage and the spec as findings.
 
 ![The demo: the emkay face at rest, a status page with the face as a badge, a grid with the badge, and the same grid beside the full face on a wide screen](docs/screens.png)
 
-**[Try the demo](https://andlo.github.io/ovos-gui-web/).** It replays visage's recordings of `ovos-skill-gui1-demo`,
+**[Try the demo](https://emkay.ai/ovos-gui-web/).** It replays visage's recordings of `ovos-skill-gui1-demo`,
 so it needs no OVOS. The menu in the corner switches between the bundled faces.
 
 ## Faces are packs
