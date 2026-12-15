@@ -29,7 +29,9 @@ await page.setViewport({ width: 480, height: 800 });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && errors.push(m.text()));
-await page.goto('http://localhost:5800/?bus=ws://127.0.0.1:18182/gui1&core=ws://127.0.0.1:8181/core&face=emkay');
+// GUI-1 through the adapter by default; E2E_QUERY=legacy=ws://127.0.0.1:8181/core tries ovos-gui's legacy protocol.
+const query = process.env.E2E_QUERY ?? 'bus=ws://127.0.0.1:18182/gui1&core=ws://127.0.0.1:8181/core';
+await page.goto(`http://localhost:5800/?${query}&face=emkay`);
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -49,6 +51,11 @@ const view = () =>
   });
 const snap = async (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
 const settle = () => new Promise((r) => setTimeout(r, 600));
+/** Waits up to 5 s for the page to show what a step expects. */
+const until = async (test) => {
+  for (let i = 0; i < 50 && !test(await view()); i++) await new Promise((r) => setTimeout(r, 100));
+  return view();
+};
 
 const skill = spawn(process.env.PYTHON ?? 'python3', ['e2e/skill.py', '2'], { stdio: ['ignore', 'pipe', 'inherit'] });
 for await (const line of createInterface({ input: skill.stdout })) {
@@ -63,7 +70,7 @@ for await (const line of createInterface({ input: skill.stdout })) {
   await snap(msg.step);
   switch (msg.step) {
     case 'ready':
-      check('welcomed by the adapter', v.connected);
+      check('connected and welcomed', v.connected);
       check('rests on the full face', !v.content);
       await page.click('button.face');
       break;
@@ -77,18 +84,23 @@ for await (const line of createInterface({ input: skill.stdout })) {
       check('thinking face after the utterance', v.mode === 'thinking', v.mode);
       break;
     case 'text':
+      Object.assign(v, await until((x) => x.text.includes('Hello from a real OVOS bus')));
       check('SYSTEM_text from GUIInterface.show_text', v.content && v.text.includes('Hello from a real OVOS bus'), v.text.slice(0, 60));
       break;
     case 'list':
+      Object.assign(v, await until((x) => x.items === 3));
       check('SYSTEM_list with the values the skill set', v.items === 3, `${v.items} items`);
       check('speaking face on audio output start', v.mode === 'speaking', v.mode);
       break;
-    case 'confirm':
-      check('SYSTEM_confirm shows the question', v.text.includes('Did the test work?'));
-      await page.click('.confirm button');
+    case 'confirm': {
+      const shown = (await until((x) => x.text.includes('Did the test work?'))).text.includes('Did the test work?');
+      check('SYSTEM_confirm shows the question', shown);
+      if (shown) await page.click('.confirm button');
+      break;
+    }
       break;
     case 'answer':
-      check('the answer reaches the skill as gui.interaction', msg.data?.event === 'confirm' || msg.data?.data?.answer === true, JSON.stringify(msg.data));
+      check('the answer reaches the skill', msg.data?.event === 'confirm' && msg.data?.data?.answer === true, JSON.stringify(msg.data));
       break;
     case 'released':
       await new Promise((r) => setTimeout(r, 800));

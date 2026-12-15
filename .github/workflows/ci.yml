@@ -30,8 +30,19 @@ jobs:
           path: dist
 
   e2e:
-    # The built client against a real OVOS GUI stack: ovos-messagebus, ovos-gui and visage's GUI-1 adapter.
+    # The built client against a real OVOS GUI stack: ovos-messagebus and ovos-gui, with visage's GUI-1 adapter
+    # (gui1) or over ovos-gui's legacy protocol through the client's bridge (legacy, as Emkay runs it).
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - protocol: gui1
+            requirements: e2e/requirements.txt
+            query: bus=ws://127.0.0.1:18182/gui1&core=ws://127.0.0.1:8181/core
+          - protocol: legacy
+            requirements: e2e/requirements-legacy.txt
+            query: legacy=ws://127.0.0.1:8181/core
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,17 +52,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r e2e/requirements.txt
+      - run: pip install -r ${{ matrix.requirements }}
       - run: npm ci
       - run: npm run build
-      - run: e2e/stack.sh
+      - run: e2e/stack.sh ${{ matrix.protocol }}
       - run: node e2e/run.mjs dist e2e-shots
+        env:
+          E2E_QUERY: ${{ matrix.query }}
       - if: failure()
         run: tail -50 /tmp/ovos-gui.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-shots
+          name: e2e-shots-${{ matrix.protocol }}
           path: e2e-shots
 
   pages:

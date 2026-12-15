@@ -1,0 +1,5 @@
+# The legacy OVOS GUI stack (ovos-gui before 1.6, as Emkay runs it), pinned. The client reaches it through its
+# legacy bridge (src/gui1/legacy.ts).
+ovos-gui==1.5.4a1
+ovos-messagebus==0.2.7a1
+ovos-bus-client==2.12.1a1

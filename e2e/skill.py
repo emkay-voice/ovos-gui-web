@@ -21,7 +21,9 @@ bus.run_in_thread()
 bus.connected_event.wait(10)
 answers = []
 mic = []
+# GUI-1: the adapter emits gui.interaction. Legacy: ovos-gui emits <skill_id>.<event> with the parameters.
 bus.on("gui.interaction", lambda m: answers.append(m.data))
+bus.on(f"{SKILL}.confirm", lambda m: answers.append({"namespace": SKILL, "event": "confirm", "data": m.data}))
 bus.on("mycroft.mic.listen", lambda m: mic.append(True))
 gui = GUIInterface(SKILL, bus=bus, config={"enabled": True})
 hold = float(sys.argv[1]) if len(sys.argv) > 1 else 2.0
@@ -53,6 +55,7 @@ time.sleep(hold)
 bus.emit(Message("recognizer_loop:audio_output_end"))
 
 gui.clear()
+time.sleep(0.5)   # ovos-gui handles the clear on its own thread; let it land before the next page
 gui["question"] = "Did the test work?"
 gui.show_page("SYSTEM_confirm")
 say("confirm")

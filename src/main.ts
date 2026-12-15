@@ -3,17 +3,21 @@
  *
  *   ?bus=ws://host:18182/gui1   a GUI-1 adapter (ovos-gui-plugin-visage); without it the demo plays
  *   &core=ws://host:8181/core    the core bus for tap to talk (default: the bus host, port 8181)
+ *   ?legacy=ws://host:8181/core  an OVOS without a GUI-1 adapter: ovos-gui's legacy protocol, bridged to GUI-1
  *   &face=emkay|visage|mark1 or the address of a face pack (.json anywhere, .js from this origin only)
  *   &session=default      &captions=0
  */
 import './style.css';
+import './display.css';
 import { WebSocketTransport } from './gui1/client';
 import { ReplayTransport, parseJsonLines } from './gui1/replay';
 import { mount } from './display';
+import { legacyOverNetwork } from './gui1/legacy';
 import { bundledFaces } from './face/packs';
 
 const params = new URLSearchParams(location.search);
 const bus = params.get('bus');
+const legacy = params.get('legacy');
 const face = params.get('face') ?? 'emkay';
 const sessionId = params.get('session') ?? 'default';
 
@@ -21,6 +25,7 @@ const say = (msg: string) => console.warn(`ovos-gui-web: ${msg}`);
 
 function coreBusUrl(): string | null {
   if (params.get('core')) return params.get('core');
+  if (legacy) return legacy;
   if (!bus) return null;
   const u = new URL(bus);
   return `ws://${u.hostname}:8181/core`;
@@ -68,13 +73,15 @@ function start() {
     onFault: say,
     onSent: (f) => toast(`Sent ${String(f.event ?? f.type)} ${JSON.stringify(f.data ?? {})}`),
     transport: () =>
-      bus
+      legacy
+        ? legacyOverNetwork(legacy, { sessionId })
+        : bus
         ? new WebSocketTransport(bus)
         : new ReplayTransport(demoFrames, { sessionId, loop: true, holdMs: Number(params.get('hold') ?? 3500) }),
   });
   (window as unknown as { gui1: unknown }).gui1 = display;
   // The demo offers the bundled faces.
-  if (!bus) {
+  if (!bus && !legacy) {
     const picker = document.createElement('select');
     picker.className = 'face-picker';
     picker.setAttribute('aria-label', 'Face');

@@ -1,0 +1,31 @@
+name: Release
+
+# A tag vX.Y.Z releases the library build (dist-lib/) as ovos-gui-web.tar.gz, for host pages that pin a release
+# and check its sha256 (Emkay's tools/fetch_gui_web.py).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:lib
+      - run: |
+          cp LICENSE NOTICE dist-lib/
+          echo "${GITHUB_REF_NAME} ${GITHUB_SHA}" > dist-lib/SOURCE
+          tar -czf ovos-gui-web.tar.gz -C dist-lib .
+          sha256sum ovos-gui-web.tar.gz
+      - run: gh release create "$GITHUB_REF_NAME" ovos-gui-web.tar.gz --title "$GITHUB_REF_NAME" --notes "Library build of ovos-gui-web $GITHUB_REF_NAME (dist-lib/)."
+        env:
+          GH_TOKEN: ${{ github.token }}

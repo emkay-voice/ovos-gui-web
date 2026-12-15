@@ -139,8 +139,15 @@ mount(document.getElementById('face')!, {
 });
 ```
 
-A host that already has the GUI frames, as Emkay does in the browser, can pass its own `Transport` and skip the
-WebSocket.
+A host that already has the GUI frames can pass its own `Transport` and skip the WebSocket.
+
+**An OVOS without a GUI-1 adapter.** `LegacyBridge` reads ovos-gui's legacy GUI protocol (ovos-gui before 1.6) and
+hands the client the GUI-1 frames an adapter would send. It does this the way visage reads the protocol, and the
+end-to-end test runs it against ovos-gui 1.5.4a1. On the page: `?legacy=ws://host:8181/core`. Emkay in the browser
+gives the bridge its own channels to the OVOS in its worker.
+
+**As a library.** `npm run build:lib` makes `dist-lib/`: `ovos-gui-web.js`, `ovos-gui-web.css` (every rule scoped
+to `.gui1-display`) and the Mark 1 pack as its own chunk. A tag `vX.Y.Z` releases it as `ovos-gui-web.tar.gz`.
 
 ## Credits
 
