@@ -32,6 +32,10 @@ export interface DisplayOptions {
   pageSource?: (skillId: string, page: string) => Promise<unknown | null>;
   /** Show what is said when no skill shows a page: 'off', 'long' answers (default) or 'always'. */
   speech?: SpeechMode;
+  /** 'cut' draws still frames on a slow device, as reduced motion does: no tweening, no blinking (default 'full'). */
+  motion?: 'full' | 'cut';
+  /** A swipe sideways over a page: back (a host sends `mycroft.gui.screen.close`, as visage does). */
+  onBack?: () => void;
   /** Called on a tap on the face: ask OVOS to listen (a core bus `mycroft.mic.listen`). */
   onTalk?: () => void;
   captions?: boolean;
@@ -50,6 +54,8 @@ export interface Display {
   setFullscreen(on: boolean): void;
   /** When to show what is said. */
   setSpeech(mode: SpeechMode): void;
+  /** Still frames ('cut') or the full animation. */
+  setMotion(motion: 'full' | 'cut'): void;
   /** The places around the page for the host's own icons and bars (corners, top, bottom); they set the free edges. */
   shell: Shell;
   stop(): void;
@@ -71,6 +77,21 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   const display = h('div', { class: 'gui1-display resting' }, page, talk, caption, dot);
   root.append(display);
   const shell = new Shell(display);
+  // On a page: a tap where nothing is to be pressed listens, as a tap on the face does (the whole screen is the talk
+  // button); a swipe sideways goes back.
+  const INTERACTIVE = 'button, a, input, select, textarea, label, iframe, [role=button], [tabindex]';
+  let down: { x: number; y: number; t: number; target: EventTarget | null } | null = null;
+  page.addEventListener('pointerdown', (e) => (down = { x: e.clientX, y: e.clientY, t: e.timeStamp, target: e.target }));
+  page.addEventListener('pointerup', (e) => {
+    const d = down;
+    down = null;
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y, dt = e.timeStamp - d.t;
+    if (Math.abs(dx) > 60 && Math.abs(dy) < 40 && dt < 700) return void options.onBack?.();
+    if (Math.hypot(dx, dy) > 12 || dt > 500) return;
+    if (d.target instanceof Element && d.target.closest(INTERACTIVE)) return;
+    options.onTalk?.();
+  });
   let fullscreenOn = options.fullscreen !== false;
   // A page in a frame of its own (SYSTEM_html: hygge's scenes) can't pass its taps on; it asks with
   // parent.postMessage({type: "mycroft.mic.listen"}), as ovos-skill-hygge does: listen, and show the face.
@@ -101,6 +122,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   const controller = new FaceController();
   const wanted = options.face ?? 'emkay';
   const view = new FaceView(canvas, controller, bundledFace(wanted) ?? bundledFace('visage')!);
+  view.forceStill = options.motion === 'cut';
   const setFace = async (ref: string) => {
     view.face = await loadFace(ref, { trustedOrigins: options.trustedOrigins });
     display.dataset.face = view.face.manifest.name;
@@ -222,6 +244,10 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     face: controller,
     setFace,
     shell,
+    setMotion: (motion: 'full' | 'cut') => {
+      view.forceStill = motion === 'cut';
+      view.sync();
+    },
     setSpeech: (mode: SpeechMode) => {
       speech.mode = mode;
       if (mode === 'off') speech.close();

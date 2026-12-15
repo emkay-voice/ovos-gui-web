@@ -149,8 +149,11 @@ export class FaceView {
     this.resize();
   }
 
+  /** Still frames whatever the device says: a slow device (a host's `motion: 'cut'`, Emkay Light). */
+  forceStill = false;
+
   get still(): boolean {
-    return this.motion.matches;
+    return this.forceStill || this.motion.matches;
   }
 
   /** Runs the animation while the canvas shows and the page is visible; under reduced motion only while speaking. */

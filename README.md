@@ -144,7 +144,9 @@ The raw results are in `docs/measure-*.json`.
   data come next.
 - **Just the face** (`faceOnly(canvas, face)`): the face on a canvas of the host's own, with no GUI-1 connection –
   for a start screen before OVOS is up. `express('waiting')` spins the highlight round the eyes at once.
-- **Tap to talk.** A tap on the face sends `mycroft.mic.listen` on the core bus, as visage does.
+- **Tap to talk.** A tap on the face, or on a page where nothing is to be pressed, listens (`onTalk`; the demo sends
+  `mycroft.mic.listen` on the core bus, as visage does). A swipe sideways over a page goes back (`onBack`).
+- **Slow devices.** `motion: 'cut'` draws still frames, as reduced motion does.
 
 Not done: media transport beyond play and pause, video, a real map, several pages per namespace (`focus` only keeps a
 namespace alive), the resting homescreen with ambient chips, and visage's other face styles as packs.
