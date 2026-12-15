@@ -36,6 +36,16 @@ colours. [docs/FACE_PACKS.md](https://github.com/emkay-voice/ovos-gui-web/blob/m
   `?face=https://example.org/owl/pack.json`.
 - **Code packs** add new styles. They load only from the page's own origin or from an origin the host trusts.
 
+### Expressions
+
+The `emkay` face keeps its eyes round: a lid to blink and when sleepy, a look up while thinking, the highlight
+spinning while it waits, ^^ when happy. The sheet below is where the expressions are going – each should read
+without its name. It is drawn in [emkay-voice/design](https://github.com/emkay-voice/design/tree/main/faces)
+(`tools/make_expressions.py`); ovos-gui-web draws blink, surprised, sleepy, listening, speaking, thinking, waiting
+and happy today.
+
+![The emkay face in every expression](https://raw.githubusercontent.com/emkay-voice/design/main/faces/emkay-expressions.png)
+
 ## Tested against a real OVOS
 
 `e2e/` runs the built client in headless Chrome against a real OVOS GUI stack. The stack is `ovos-messagebus`,
@@ -188,6 +198,8 @@ Ask, share an idea or show what you made in [Emkay's discussions](https://github
 ## License
 
 Apache-2.0. Made by [emkay-voice](https://github.com/emkay-voice), maintained by Andreas Lorensen.
+
+Jaxie helped with the design of the face's expressions: the open mouth when it speaks, and the crazy and evil faces.
 
 The faces (including the Mark 1 faceplate and bitmaps), the viseme shapes, the attention timing, the status topics
 and the demo recordings are ported from
