@@ -79,7 +79,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
         render(ns.template!, ns.data, {
           send: (event, data = {}) => send(interactionFrame(ns.skillId, event, data)),
           fault: (m) => fault(`${ns.template}: ${m}`),
-        });
+        }, ns.skillId);
       if (asPage && !el) fault(`${ns.template}: not a template this display renders; declined`);
       page.replaceChildren(...(el ? [el] : []));
       if (ns?.template === 'SYSTEM_face') controller.sleeping = Boolean(ns.data.sleeping);

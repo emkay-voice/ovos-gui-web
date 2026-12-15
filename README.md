@@ -101,7 +101,12 @@ The raw results are in `docs/measure-*.json`.
     drafted).
   - Faults are handled as in visage: a missing or mistyped key is reported, and the page shows what it has.
   - Images must be `http(s)` URLs or `data:image/` URIs.
-  - A template this client does not know is declined as a no-op (gui-1.md 6.5), so the face stays.
+  - A `SYSTEM_` template this client does not know is declined as a no-op (gui-1.md 6.5), so the face stays.
+- **Skill pages** (`src/skills.ts`). The skills OVOS ships with show their own QML pages, not templates. This client
+  draws them from the same session data, as visage does: the clock and date of `ovos-skill-date-time`, the weather
+  pages of `ovos-skill-weather`, timers, alarms and lists of `ovos-skill-alerts`, and OCP's player.
+  `registerSkillPage('<skill_id>/<page>', …)` adds one. Any other page shows what it can read (an image, or a title
+  and a text); with nothing to read it is declined and the face stays. Skills bringing their own pages is planned.
 - **Tap to talk.** A tap on the face sends `mycroft.mic.listen` on the core bus, as visage does.
 
 Not done: media transport beyond play and pause, video, a real map, several pages per namespace (`focus` only keeps a

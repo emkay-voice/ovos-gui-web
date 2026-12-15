@@ -14,3 +14,4 @@ export type { Channel, LegacyOptions } from './gui1/legacy';
 export { bundledFaces, loadFace } from './face/packs';
 export { FORMAT as FACE_FORMAT } from './face/pack';
 export type { Manifest as FaceManifest, CodePack } from './face/pack';
+export { registerSkillPage, SKILL_PAGES } from './skills';

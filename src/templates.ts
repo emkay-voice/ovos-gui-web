@@ -5,6 +5,7 @@
  * Images must be http(s) URLs or `data:image/` URIs over GUI-1 (amendment G).
  */
 import type { Json } from './gui1/frames';
+import { SKILL_PAGES } from './skills';
 
 export interface TemplateContext {
   /** Sends a page event as a GUI-1 `interaction` frame in this namespace. */
@@ -12,7 +13,7 @@ export interface TemplateContext {
   fault: (message: string) => void;
 }
 
-type Template = (data: Json, ctx: TemplateContext) => HTMLElement;
+export type Template = (data: Json, ctx: TemplateContext) => HTMLElement;
 
 type Child = Node | string | null | undefined | false;
 
@@ -65,12 +66,12 @@ const title = (data: Json, ctx: TemplateContext) => {
   return t ? h('h1', {}, t) : null;
 };
 
-const page = (kind: string, ...children: Child[]) => h('section', { class: `page ${kind}` }, ...children);
+export const page = (kind: string, ...children: Child[]) => h('section', { class: `page ${kind}` }, ...children);
 
 const formatClock = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 /** Repaints `el` once a second while it is in the document. */
-function everySecond(el: HTMLElement, paint: () => void): HTMLElement {
+export function everySecond(el: HTMLElement, paint: () => void): HTMLElement {
   paint();
   const timer = setInterval(() => (el.isConnected ? paint() : clearInterval(timer)), 1000);
   return el;
@@ -273,7 +274,25 @@ export const FACE_TEMPLATES = new Set(['SYSTEM_face']);
 
 TEMPLATES.SYSTEM_animated_image = TEMPLATES.SYSTEM_image;
 
-export function render(template: string, data: Json, ctx: TemplateContext): HTMLElement | null {
+/**
+ * The page for a skill's page: the skill's own page when this client draws one (skills.ts), else the GUI-1 template
+ * the name stands for, else the nearest page that shows its data (an image, or a title and text), else null.
+ */
+export function render(template: string, data: Json, ctx: TemplateContext, skillId = ''): HTMLElement | null {
+  const own = SKILL_PAGES[`${skillId}/${template}`];
+  if (own) return own(data, ctx);
   const make = TEMPLATES[template];
-  return make ? make(data, ctx) : null;
+  if (make) return make(data, ctx);
+  return template.startsWith('SYSTEM_') ? null : degraded(data);
+}
+
+/** A page this client has no drawing for still shows what it can read: an image, or a title and a text. */
+export function degraded(data: Json): HTMLElement | null {
+  const quiet: TemplateContext = { send: () => {}, fault: () => {} };
+  const str = (k: string) => (typeof data[k] === 'string' && (data[k] as string).trim() ? (data[k] as string) : undefined);
+  if (typeof data.image === 'string' && imageSrc(data.image, quiet)) return TEMPLATES.SYSTEM_image(data, quiet);
+  const t = str('title') ?? str('header') ?? str('heading');
+  const body = str('text') ?? str('body') ?? str('description') ?? str('caption') ?? str('label');
+  if (!t && !body) return null;
+  return page('text', t && h('h1', {}, t), body && h('p', { class: 'body' }, body));
 }
