@@ -17,8 +17,11 @@
 
 .face {
   position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer;
-  transition: inset .25s ease, width .25s ease, height .25s ease;
+  transform-origin: center;
 }
+/* while the face glides to its place beside or over a page (display.ts move) it keeps its full size */
+&.content .face.holding { inset: 0; width: auto; height: auto; }
+@media (min-aspect-ratio: 4/3) and (min-width: 720px) { &.content .face.holding { inset: 0; width: auto; height: auto; } }
 .face canvas { width: 100%; height: 100%; display: block; }
 .face:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 .page-area { position: absolute; inset: 0; display: none; }

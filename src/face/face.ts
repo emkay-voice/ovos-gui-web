@@ -10,11 +10,11 @@ import { SHEET } from './sheet';
 
 const EASE_MS = 45;
 const EYE_EASE_MS = 120;
-const LID_EASE_MS = 40;
+const LID_EASE_MS = 75;
 const HAPPY_EASE_MS = 160;
-const BLINK_MIN = 3000;
-const BLINK_MAX = 7000;
-const BLINK_FOR = 150;
+const BLINK_MIN = 6000;
+const BLINK_MAX = 12000;
+const BLINK_FOR = 240;
 const WIDEN_FOR = 600;
 const CLOSED_EYE = 0.08;
 const THINKING_EYE = 0.62;
@@ -351,7 +351,8 @@ export class FaceView {
 
   private resize(): void {
     const dpr = devicePixelRatio || 1;
-    const { width, height } = this.canvas.getBoundingClientRect();
+    // the layout size, not the drawn one: a face gliding to its place is scaled by a transform, and stays sharp
+    const width = this.canvas.clientWidth, height = this.canvas.clientHeight;
     this.canvas.width = Math.max(1, Math.round(width * dpr));
     this.canvas.height = Math.max(1, Math.round(height * dpr));
     this.draw();

@@ -163,6 +163,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   };
 
   const refresh = () => {
+    const hadFirst = page.firstElementChild;
     const ns = state.current;
     const asPage = ns && ns.template && !FACE_TEMPLATES.has(ns.template);
     const key = (ns ? `${ns.skillId}|${ns.template}|${JSON.stringify(ns.data)}` : '') + (speech.open ? '|speech' : '');
@@ -182,15 +183,70 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       if (ns?.template === 'SYSTEM_face') controller.sleeping = Boolean(ns.data.sleeping);
     }
     const content = page.childElementCount > 0;
+    const before = talk.getBoundingClientRect();
+    const hadContent = display.classList.contains('content');
     const full = content && !!ns && fullscreenOn && (ns.data.fullscreen === true || SCREENSAVERS.has(ns.skillId));
     display.classList.toggle('fullscreen', full);
     if (!full) display.classList.remove('peek');
     display.classList.toggle('content', content);
     display.classList.toggle('speaking-page', content && page.firstElementChild === speech.el);
     display.classList.toggle('resting', !content);
-    view.compact = content && !wide.matches;
-    view.sync();
-    view.draw();
+    if (content !== hadContent && !full && moves()) move(before, content);
+    else if (moving && content === hadContent) view.sync(); // gliding: it becomes the badge when it is there
+    else {
+      view.compact = content && !wide.matches;
+      view.sync();
+      view.draw();
+    }
+    if (content && page.firstElementChild !== hadFirst && !full && moves()) {
+      // the page comes in softly, a little after the face has started on its way
+      page.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], {
+        duration: 320, delay: hadContent ? 0 : 140, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards',
+      });
+    }
+  };
+
+  // The face moves between full size and its place beside or over a page (FLIP): it keeps its round shape and
+  // glides, and only turns into the badge when it is there. Reduced motion and motion 'cut' jump, as before.
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const moves = () => !view.forceStill && !reduced.matches && typeof talk.animate === 'function';
+  let moving: Animation | null = null;
+  const move = (from: DOMRect, toContent: boolean) => {
+    moving?.cancel();
+    const to = talk.getBoundingClientRect();
+    const size = (r: DOMRect) => Math.min(r.width, r.height);
+    const centre = (r: DOMRect) => [r.left + r.width / 2, r.top + r.height / 2];
+    if (!from.width || !to.width) {
+      view.compact = toContent && !wide.matches;
+      view.sync();
+      view.draw();
+      return;
+    }
+    const [fx, fy] = centre(from), [tx, ty] = centre(to);
+    const easing = 'cubic-bezier(.3,.7,.2,1)';
+    if (toContent) {
+      // shrinking: the full face stays as it is drawn and is scaled down into the new place, then becomes the badge
+      talk.classList.add('holding');
+      const held = talk.getBoundingClientRect();
+      const [hx, hy] = centre(held);
+      const s = size(to) / size(held);
+      moving = talk.animate([{ transform: 'none' }, { transform: `translate(${tx - hx}px, ${ty - hy}px) scale(${s})` }], { duration: 420, easing });
+      moving.onfinish = moving.oncancel = () => {
+        talk.classList.remove('holding');
+        view.compact = !wide.matches;
+        view.sync();
+        view.draw();
+        moving = null;
+      };
+    } else {
+      // growing: the badge's place is where the full face starts from
+      view.compact = false;
+      view.sync();
+      view.draw();
+      const s = size(from) / size(to);
+      moving = talk.animate([{ transform: `translate(${fx - tx}px, ${fy - ty}px) scale(${s})` }, { transform: 'none' }], { duration: 420, easing });
+      moving.onfinish = moving.oncancel = () => (moving = null);
+    }
   };
 
   const attention = new Attention(controller, () => {
