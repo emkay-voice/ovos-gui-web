@@ -1,0 +1,55 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import { bind, checkPage, renderPage } from '../src/pages';
+import { render } from '../src/templates';
+
+const ctx = { send: (e: string, d?: unknown) => sent.push([e, d]), fault: (m: string) => faults.push(m) };
+let sent: unknown[] = [];
+let faults: string[] = [];
+
+const forecast = {
+  format: 'ovos-page/1',
+  children: [
+    { type: 'heading', text: '{{location}}' },
+    { type: 'big', text: '{{temp}}°' },
+    { type: 'text', text: 'Feels like {{feels}}°', muted: true, if: '{{feels}}' },
+    { type: 'list', style: 'tiles', each: '{{days}}', item: { label: '{{.day}}', title: '{{.high}}°', subtitle: '{{.low}}°' } },
+    { type: 'buttons', children: [{ type: 'button', label: 'More', event: 'more', data: { place: '{{location}}' } }] },
+  ],
+};
+
+describe('pages as data (ovos-page/1)', () => {
+  it('binds values, keeps a whole binding’s type, and reads an item with {{.key}}', () => {
+    expect(bind('{{a.b}} and {{c}}', [{ a: { b: 1 }, c: 'x' }])).toBe('1 and x');
+    expect(bind('{{list}}', [{ list: [1, 2] }])).toEqual([1, 2]);
+    expect(bind('{{.n}}/{{m}}', [{ n: 3 }, { m: 4 }])).toBe('3/4');
+    expect(bind('{{missing}}!', [{}])).toBe('!');
+  });
+
+  it('draws a page from its data, leaves out what is empty, and sends its button events', () => {
+    sent = [];
+    const el = renderPage(checkPage(forecast), { location: 'Kvistgård', temp: 4, days: [{ day: 'Wed', high: 6, low: 1 }, { day: 'Thu', high: 5, low: 0 }] }, ctx);
+    expect(el.querySelector('h1')!.textContent).toBe('Kvistgård');
+    expect(el.querySelector('.big')!.textContent).toBe('4°');
+    expect(el.textContent).not.toContain('Feels like');
+    expect(el.querySelectorAll('li')).toHaveLength(2);
+    (el.querySelector('button') as HTMLButtonElement).click();
+    expect(sent).toEqual([['more', { place: 'Kvistgård' }]]);
+  });
+
+  it('comes in the data as SYSTEM_page, and refuses what is not a page', () => {
+    faults = [];
+    const el = render('SYSTEM_page', { page: forecast, location: 'Here', temp: 1, days: [] }, ctx, 'a.skill')!;
+    expect(el.querySelector('h1')!.textContent).toBe('Here');
+    render('SYSTEM_page', { page: { format: 'nope' } }, ctx, 'a.skill');
+    expect(faults.some((f) => f.includes('ovos-page/1'))).toBe(true);
+    expect(() => checkPage({ format: 'ovos-page/1' })).toThrow();
+  });
+
+  it('leaves out a block it does not know, and says so', () => {
+    faults = [];
+    const el = renderPage(checkPage({ format: 'ovos-page/1', children: [{ type: 'hologram' }, { type: 'text', text: 'ok' }] }), {}, ctx);
+    expect(el.textContent).toBe('ok');
+    expect(faults[0]).toContain('hologram');
+  });
+});

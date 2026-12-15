@@ -1,6 +1,6 @@
 name: Release
 
-# A tag vX.Y.Z releases the library build (dist-lib/) as ovos-gui-web.tar.gz, for host pages that pin a release
+# A tag vX.Y.Z (vX.Y.ZaN while alpha, as emkay-voice's design guide numbers versions) releases the library build (dist-lib/) as ovos-gui-web.tar.gz, for host pages that pin a release
 # and check its sha256 (Emkay's tools/fetch_gui_web.py).
 on:
   push:
@@ -26,6 +26,9 @@ jobs:
           echo "${GITHUB_REF_NAME} ${GITHUB_SHA}" > dist-lib/SOURCE
           tar -czf ovos-gui-web.tar.gz -C dist-lib .
           sha256sum ovos-gui-web.tar.gz
-      - run: gh release create "$GITHUB_REF_NAME" ovos-gui-web.tar.gz --title "$GITHUB_REF_NAME" --notes "Library build of ovos-gui-web $GITHUB_REF_NAME (dist-lib/)."
+      # an alpha (v0.2.0a1) is a pre-release
+      - run: |
+          pre=""; case "$GITHUB_REF_NAME" in *a[0-9]*|*b[0-9]*|*rc[0-9]*) pre="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" ovos-gui-web.tar.gz $pre --title "$GITHUB_REF_NAME" --notes "Library build of ovos-gui-web $GITHUB_REF_NAME (dist-lib/)."
         env:
           GH_TOKEN: ${{ github.token }}

@@ -17,3 +17,4 @@ export type { Manifest as FaceManifest, CodePack } from './face/pack';
 export { registerSkillPage, SKILL_PAGES } from './skills';
 export { SpeechPage, type SpeechMode } from './speech';
 export { Shell, SLOTS, type Slot, type IconOptions } from './shell';
+export { PAGE_FORMAT, checkPage, renderPage, pageTemplate, pagesOverHttp, type PageDef, type PageNode } from './pages';

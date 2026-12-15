@@ -6,6 +6,7 @@
  */
 import type { Json } from './gui1/frames';
 import { SKILL_PAGES } from './skills';
+import { checkPage, renderPage } from './pages';
 
 export interface TemplateContext {
   /** Sends a page event as a GUI-1 `interaction` frame in this namespace. */
@@ -273,6 +274,16 @@ export const TEMPLATES: Record<string, Template> = {
 export const FACE_TEMPLATES = new Set(['SYSTEM_face']);
 
 TEMPLATES.SYSTEM_animated_image = TEMPLATES.SYSTEM_image;
+
+/** A page carried in the data itself (docs/PAGES.md): `page` is an ovos-page/1 tree, the rest of the data its values. */
+TEMPLATES.SYSTEM_page = (d, ctx) => {
+  try {
+    return renderPage(checkPage(d.page), d, ctx);
+  } catch (e) {
+    ctx.fault(`page: ${(e as Error).message}`);
+    return page('text', h('p', { class: 'muted' }, ''));
+  }
+};
 
 /**
  * The page for a skill's page: the skill's own page when this client draws one (skills.ts), else the GUI-1 template

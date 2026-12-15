@@ -1,7 +1,7 @@
 # <img src='https://raw.githubusercontent.com/emkay-voice/ovos-gui-web/main/icon.png' card_color='#000000' width='50' height='50' style='vertical-align:bottom'/> ovos-gui-web
 
-> **Concept** – an idea being tried out: built, but not yet used day to day.
-> It may change a lot, or be dropped. Not in the Emkay store yet.
+> **Alpha** – it works, and Emkay can use it (Emkay Dev → *Try the new screen*), but it may still change.
+> Versions are `0.2.0a1`, `0.2.0a2` … until it is Emkay's screen; then `0.2.0`.
 
 Emkay's screen, written for the web: the face, and what skills show, in a few kilobytes. Made for [Emkay](https://emkay.ai), works on any OpenVoiceOS.
 
@@ -114,6 +114,10 @@ The raw results are in `docs/measure-*.json`.
   pages of `ovos-skill-weather`, timers, alarms and lists of `ovos-skill-alerts`, and OCP's player.
   `registerSkillPage('<skill_id>/<page>', …)` adds one. Any other page shows what it can read (an image, or a title
   and a text); with nothing to read it is declined and the face stays. Skills bringing their own pages is planned.
+- **Pages as data** (`src/pages.ts`, issue #4). `ovos-page/1`: a page is a small JSON tree of blocks bound to the
+  skill's data with `{{key}}`, so it runs no code. A skill ships `gui/web/<Page>.json` (the host hands it over with
+  `pageSource`), or sends it in its data as `SYSTEM_page`. A skill's own page comes before the ones this client
+  brings. [docs/PAGES.md](https://github.com/emkay-voice/ovos-gui-web/blob/main/docs/PAGES.md) describes it.
 - **Show what is said** (`src/speech.ts`). When no skill shows a page and the answer is long, the spoken text becomes a
   page. A line appears when its audio starts and its words come in over its visemes, never ahead of the speech, so a
   joke's punchline shows as it is said. A line right after another continues the page; it goes 8 s after the last

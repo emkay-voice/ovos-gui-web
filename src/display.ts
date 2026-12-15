@@ -7,6 +7,9 @@ import { FaceController, FaceView } from './face/face';
 import { bundledFace, loadFace } from './face/packs';
 import { SpeechPage, type SpeechMode } from './speech';
 import { Shell } from './shell';
+import { checkPage, pageTemplate } from './pages';
+import { registerSkillPage } from './skills';
+import { TEMPLATES } from './templates';
 import { statusRole } from './status';
 import { Gui1Client, Transport } from './gui1/client';
 import { Frame, Json, focusFrame, interactionFrame } from './gui1/frames';
@@ -22,6 +25,11 @@ export interface DisplayOptions {
   trustedOrigins?: string[];
   /** Screensavers (see SCREENSAVERS) fill the screen with no face over them; false keeps the face as a badge. Default true. */
   fullscreen?: boolean;
+  /**
+   * Where a skill's own page comes from (docs/PAGES.md): called once for a page this client has no drawing for, with
+   * the skill and the page name; resolves to an ovos-page/1 page, or null to fall back to the readable default.
+   */
+  pageSource?: (skillId: string, page: string) => Promise<unknown | null>;
   /** Show what is said when no skill shows a page: 'off', 'long' answers (default) or 'always'. */
   speech?: SpeechMode;
   /** Called on a tap on the face: ask OVOS to listen (a core bus `mycroft.mic.listen`). */
@@ -101,12 +109,34 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     refresh();
   });
 
+  // a skill's own pages, asked for once each (pageSource)
+  const asked = new Set<string>();
+  const askPage = (skillId: string, template: string): boolean => {
+    const key = `${skillId}/${template}`;
+    // a skill's own page comes before a drawing this client brings for it (skills.ts), so it is asked for too
+    if (!options.pageSource || asked.has(key) || TEMPLATES[template] || template.startsWith('SYSTEM_')) return false;
+    asked.add(key);
+    options
+      .pageSource(skillId, template)
+      .then((def) => {
+        if (def) registerSkillPage(key, pageTemplate(checkPage(def)));
+      })
+      .catch((e) => fault(`${key}: its page could not be used (${(e as Error).message})`))
+      .finally(() => {
+        shownKey = '';
+        refresh();
+      });
+    return true;
+  };
+
   const refresh = () => {
     const ns = state.current;
     const asPage = ns && ns.template && !FACE_TEMPLATES.has(ns.template);
     const key = (ns ? `${ns.skillId}|${ns.template}|${JSON.stringify(ns.data)}` : '') + (speech.open ? '|speech' : '');
     if (key !== shownKey) {
       shownKey = key;
+      // a skill's own page is being fetched: the face stays until it is here
+      if (asPage && askPage(ns.skillId, ns.template!)) return;
       const el =
         asPage &&
         render(ns.template!, ns.data, {

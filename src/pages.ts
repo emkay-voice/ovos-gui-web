@@ -1,0 +1,152 @@
+/**
+ * Pages as data (issue #4): `ovos-page/1`. A page is a small tree of building blocks – headings, text, a big number,
+ * chips, a list, an image, buttons – bound to the skill's session data with `{{key}}`. It runs no code, so it may
+ * come from anywhere: a skill's own `ui/web/<Page>.json`, a pack, or the session data itself (`SYSTEM_page`).
+ * See docs/PAGES.md.
+ */
+import type { Json } from './gui1/frames';
+import { h, imageSrc, page as section, type Template, type TemplateContext } from './templates';
+
+export const PAGE_FORMAT = 'ovos-page/1';
+
+export interface PageNode {
+  type: string;
+  /** Shown only when this binds to something that is not empty, false, 0 or "None". */
+  if?: string;
+  [key: string]: unknown;
+}
+
+export interface PageDef {
+  format: string;
+  /** How the page sits: 'center' (default) or 'top'. */
+  align?: 'center' | 'top';
+  children: PageNode[];
+}
+
+type Scope = Json[];
+
+/** The value at a dotted path, from the innermost scope out: `{{title}}`, `{{forecast.all}}`, `{{.time}}` (the item itself). */
+function lookup(path: string, scope: Scope): unknown {
+  const p = path.trim();
+  if (p === '.') return scope[0];
+  const parts = p.replace(/^\./, '').split('.');
+  for (const s of scope) {
+    let v: unknown = s;
+    for (const k of parts) v = v !== null && typeof v === 'object' ? (v as Json)[k] : undefined;
+    if (v !== undefined) return v;
+    if (p.startsWith('.')) return undefined;
+  }
+  return undefined;
+}
+
+const WHOLE = /^\s*\{\{([^}]+)\}\}\s*$/;
+
+/** A string with its `{{bindings}}` filled in; a binding that is the whole string keeps the value's own type. */
+export function bind(v: unknown, scope: Scope): unknown {
+  if (typeof v !== 'string') return v;
+  const whole = WHOLE.exec(v);
+  if (whole) return lookup(whole[1], scope);
+  return v.replace(/\{\{([^}]+)\}\}/g, (_, k) => {
+    const x = lookup(k, scope);
+    return x === undefined || x === null || x === 'None' ? '' : typeof x === 'object' ? JSON.stringify(x) : String(x);
+  });
+}
+
+const str = (v: unknown, scope: Scope) => {
+  const x = bind(v, scope);
+  return x === undefined || x === null || x === 'None' ? '' : String(x);
+};
+const truthy = (v: unknown) => !(v === undefined || v === null || v === '' || v === false || v === 0 || v === 'None' || (Array.isArray(v) && !v.length));
+
+type Block = (n: PageNode, scope: Scope, ctx: TemplateContext) => Node | null;
+
+const children = (n: PageNode, scope: Scope, ctx: TemplateContext) => (Array.isArray(n.children) ? (n.children as PageNode[]).map((c) => node(c, scope, ctx)) : []);
+
+const BLOCKS: Record<string, Block> = {
+  heading: (n, s) => h('h1', {}, str(n.text, s)),
+  text: (n, s) => h('p', { class: `body${n.muted ? ' muted' : ''}${n.size === 'large' ? ' large' : ''}` }, str(n.text, s)),
+  big: (n, s) => h('span', { class: 'big' }, str(n.text, s)),
+  image: (n, s, ctx) => {
+    const src = imageSrc(bind(n.src, s), ctx, 'src');
+    return src ? h('img', { src, alt: str(n.alt ?? '', s), style: `object-fit:${n.fit === 'cover' ? 'cover' : 'contain'}` }) : null;
+  },
+  row: (n, s, ctx) => h('div', { class: 'p-row' }, ...children(n, s, ctx)),
+  column: (n, s, ctx) => h('div', { class: 'p-column' }, ...children(n, s, ctx)),
+  chips: (n, s) => {
+    const items = Array.isArray(n.items) ? (n.items as Json[]) : [];
+    return h('ul', { class: 'chips' }, ...items.map((c) => h('li', {}, h('strong', {}, str(c.value, s)), h('span', {}, str(c.label, s)))));
+  },
+  /** One `item` per element of `each` (a binding to a list); inside it `{{.key}}` is the element's own. */
+  list: (n, s, ctx) => {
+    const each = bind(n.each, s);
+    const items = Array.isArray(each) ? each : [];
+    const item = (n.item ?? {}) as Json;
+    return h(
+      'ul',
+      { class: n.style === 'tiles' ? 'forecast' : 'p-list' },
+      ...items.map((x) => {
+        const scope = [x as Json, ...s];
+        const img = item.image !== undefined ? imageSrc(bind(item.image, scope), ctx, 'image') : undefined;
+        return h(
+          'li',
+          {},
+          img && h('img', { src: img, alt: '' }),
+          item.label !== undefined && h('span', { class: 'label' }, str(item.label, scope)),
+          h('strong', {}, str(item.title, scope)),
+          item.subtitle !== undefined && h('span', { class: 'muted' }, str(item.subtitle, scope)),
+        );
+      }),
+    );
+  },
+  /** Sends `event` (with `data`, bound) back to the skill, as a page's own buttons do. */
+  button: (n, s, ctx) => {
+    const data = (n.data ?? {}) as Json;
+    const bound = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, bind(v, s)])) as Json;
+    return h('button', { onclick: () => ctx.send(String(n.event ?? 'button'), bound) }, str(n.label, s));
+  },
+  buttons: (n, s, ctx) => h('div', { class: 'answers' }, ...children(n, s, ctx)),
+  spacer: () => h('div', { class: 'p-spacer' }),
+};
+
+function node(n: PageNode, scope: Scope, ctx: TemplateContext): Node | string {
+  if (!n || typeof n !== 'object') return '';
+  if (n.if !== undefined && !truthy(bind(n.if, scope))) return '';
+  const make = BLOCKS[n.type];
+  if (!make) {
+    ctx.fault(`a page block of type ${String(n.type)} is not known; left out`);
+    return '';
+  }
+  return make(n, scope, ctx) ?? '';
+}
+
+/** Checks a page; throws with the reason when it cannot be shown. */
+export function checkPage(def: unknown): PageDef {
+  const d = def as PageDef;
+  if (!d || d.format !== PAGE_FORMAT) throw new Error(`a page must say format ${PAGE_FORMAT}`);
+  if (!Array.isArray(d.children)) throw new Error('a page needs children');
+  return d;
+}
+
+/** The page drawn from its data. */
+export function renderPage(def: PageDef, data: Json, ctx: TemplateContext): HTMLElement {
+  const el = section(`p ${def.align === 'top' ? 'p-top' : 'p-center'}`, ...def.children.map((c) => node(c, [data], ctx)));
+  return el;
+}
+
+/** A page definition as a template, for the registry of skill pages. */
+export const pageTemplate = (def: PageDef): Template => (data, ctx) => renderPage(def, data, ctx);
+
+/**
+ * A pageSource that fetches pages over http(s): `base` with {skill} and {page} in it, say an OVOS device's GUI file
+ * server, "http://mycroft.local:8000/{skill}/ui/web/{page}.json". A 404 means the skill brings no page.
+ */
+export function pagesOverHttp(base: string): (skill: string, page: string) => Promise<unknown | null> {
+  return async (skill, page) => {
+    const url = base.replace('{skill}', encodeURIComponent(skill)).replace('{page}', encodeURIComponent(page));
+    if (!/^https?:/.test(new URL(url, location.href).protocol)) throw new Error('pages come over http(s)');
+    const res = await fetch(url);
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`${url} answered ${res.status}`);
+    return res.json();
+  };
+}
