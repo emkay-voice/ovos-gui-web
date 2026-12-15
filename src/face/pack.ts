@@ -85,6 +85,14 @@ export interface FaceFrame {
   elapsed: number;
   compact: boolean;
   palette: Palette;
+  /** Expressive eyes (a style option): 0 open, 1 closed, an eyelid sliding down over a round eye. */
+  lid: number;
+  /** Where the eyes look, in eye radii (x right, y down); thinking looks up and aside. */
+  look: [number, number];
+  /** The highlight's angle while it spins round the ring (waiting), or null. */
+  glint: number | null;
+  /** 0..1: happy, closed ^^ eyes and a deeper smile. */
+  happy: number;
 }
 
 export interface EyeStyle {
@@ -207,28 +215,83 @@ export const faceMoves = (face: Face, mode: Mode) => Boolean(face.eyes.style.mov
 
 // The core styles: visage's lens eyes and outline mouth, and a picture backdrop for data packs.
 
-/** The lens eye: a grey ring with a white highlight arc on top (ring 57 and stroke 28 in a 71 slot). */
+/**
+ * The lens eye: a grey ring with a white highlight arc on top (ring 57 and stroke 28 in a 71 slot). With the option
+ * `expressive` the eye keeps its round shape: it blinks with a lid, looks up while thinking, lets the highlight
+ * spin round while waiting, and closes to ^^ when happy; without it, it squashes as visage's does.
+ */
 api.eyes('lens', {
-  paint(ctx, eyes, f) {
+  paint(ctx, eyes, f, o) {
+    const expressive = o.expressive === true;
     for (const slot of eyes) {
-      ctx.save();
-      ctx.translate(slot.x, slot.y);
-      ctx.scale(f.eyeScale, f.eyeScale * f.eyeOpen);
       const radius = slot.r * (57 / 71);
-      ctx.lineWidth = slot.r * (28 / 71);
-      ctx.strokeStyle = f.palette.eyeDim;
-      ctx.beginPath();
-      ctx.arc(0, 0, radius, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = f.palette.eye;
+      const lw = slot.r * (28 / 71);
+      ctx.save();
+      ctx.lineWidth = lw;
       ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(0, 0, radius, Math.PI, Math.PI * 2);
-      ctx.stroke();
+      if (!expressive) {
+        ctx.translate(slot.x, slot.y);
+        ctx.scale(f.eyeScale, f.eyeScale * f.eyeOpen);
+        ring(ctx, radius, f, Math.PI, Math.PI);
+        ctx.restore();
+        continue;
+      }
+      ctx.translate(slot.x + f.look[0] * slot.r, slot.y + f.look[1] * slot.r);
+      ctx.scale(f.eyeScale, f.eyeScale);
+      if (f.happy < 1) {
+        ctx.globalAlpha = 1 - f.happy;
+        // The lid: everything above it is hidden, and its edge is a white line across the eye.
+        const top = -radius - lw;
+        const lidY = top + f.lid * (radius * 1.3 + lw);
+        if (f.lid > 0.02) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(-radius - lw, lidY, 2 * (radius + lw), 2 * (radius + lw));
+          ctx.clip();
+        }
+        // Under a lid the white lid edge is the highlight.
+        if (f.lid > 0.15) ring(ctx, radius, f, 0, 0);
+        else if (f.glint === null) ring(ctx, radius, f, Math.PI, Math.PI);
+        else ring(ctx, radius, f, f.glint, Math.PI / 2);
+        if (f.lid > 0.02) {
+          ctx.restore();
+          const outer = radius + lw / 2;
+          const half = Math.sqrt(Math.max(0, outer * outer - lidY * lidY)) - lw / 2;
+          if (half > 0) {
+            ctx.strokeStyle = f.palette.eye;
+            ctx.beginPath();
+            ctx.moveTo(-half, lidY);
+            ctx.lineTo(half, lidY);
+            ctx.stroke();
+          }
+        }
+      }
+      if (f.happy > 0) {
+        // ^^: the upper half of the ring, lowered a little.
+        ctx.globalAlpha = f.happy;
+        ctx.strokeStyle = f.palette.eye;
+        ctx.beginPath();
+        ctx.arc(0, radius * 0.35, radius, Math.PI * 1.08, Math.PI * 1.92);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   },
+  moves: () => false,
 });
+
+/** A grey ring and a white highlight arc of `sweep` radians starting at `from`. */
+function ring(ctx: CanvasRenderingContext2D, radius: number, f: FaceFrame, from: number, sweep: number): void {
+  ctx.strokeStyle = f.palette.eyeDim;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.stroke();
+  if (!sweep) return;
+  ctx.strokeStyle = f.palette.eye;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, from, from + sweep);
+  ctx.stroke();
+}
 
 /** Seven accent bars where the mouth is, each breathing between 0.4 and 1.6 of its height on a 0.9 s cycle. */
 export function paintListenBars(ctx: CanvasRenderingContext2D, elapsed: number, accent: string): void {
@@ -255,7 +318,7 @@ api.mouth('outline', {
     ctx.scale(scale, scale);
     if (f.mode === 'listening') paintListenBars(ctx, f.elapsed, f.palette.accent);
     else {
-      const lift = Number(o.lift ?? 0);
+      const lift = Number(o.lift ?? 0) + (f.mode === 'speaking' ? 0 : 12 * f.happy);
       const lips: Point[] = lift ? f.lips.map(([x, y]) => [x, y - lift * ((x - CX) / 56) ** 2]) : f.lips;
       ctx.lineWidth = Number(o.stroke ?? 24 / (178 / 112));
       ctx.lineCap = 'round';

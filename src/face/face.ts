@@ -9,6 +9,8 @@ import { MOUTHS, Point, REST, lerpPoints, visemeAt } from './visemes';
 
 const EASE_MS = 45;
 const EYE_EASE_MS = 120;
+const LID_EASE_MS = 40;
+const HAPPY_EASE_MS = 160;
 const BLINK_MIN = 3000;
 const BLINK_MAX = 7000;
 const BLINK_FOR = 150;
@@ -17,6 +19,12 @@ const CLOSED_EYE = 0.08;
 const THINKING_EYE = 0.62;
 const WIDE_EYE = 1.18;
 const SURPRISED_FOR = 1000;
+const HAPPY_FOR = 1800;
+/** Thinking longer than this turns from looking up to the spinning highlight: waiting. */
+const WAITING_AFTER = 2500;
+const GLINT_TURN = 1.4;
+const LOOK_UP: [number, number] = [-0.22, -0.32];
+const SLEEPY_LID = 0.85;
 const BADGE_FILL = 'rgba(20, 27, 36, 0.92)';
 
 const ease = (dt: number, ms: number) => 1 - Math.exp(-dt / ms);
@@ -26,6 +34,8 @@ export class FaceController {
   sleeping = false;
   private blinkUntil = 0;
   private wideUntil = 0;
+  private happyUntil = 0;
+  private thinkingSince = 0;
   private visemes: unknown[] | null = null;
   private anchor = 0;
   /** Called when a target changes, so a sleeping view wakes up and draws. */
@@ -33,6 +43,7 @@ export class FaceController {
   constructor(public now: () => number = () => performance.now()) {}
 
   setMode(mode: Mode): void {
+    if (mode === 'thinking' && this.mode !== 'thinking') this.thinkingSince = this.now();
     this.mode = mode;
     if (mode !== 'speaking') this.visemes = null;
     this.changed();
@@ -58,6 +69,13 @@ export class FaceController {
   express(name: string): boolean {
     if (name === 'blink') this.blink();
     else if (name === 'surprised') this.widen(SURPRISED_FOR);
+    else if (name === 'sleepy') {
+      this.sleeping = true;
+      this.changed();
+    } else if (name === 'happy') {
+      this.happyUntil = this.now() + HAPPY_FOR;
+      this.changed();
+    }
     else return false;
     return true;
   }
@@ -72,6 +90,25 @@ export class FaceController {
     return this.mode === 'thinking' ? THINKING_EYE : 1;
   }
 
+  /** Expressive eyes: the lid closes to blink and droops when sleeping. */
+  get targetLid(): number {
+    if (this.now() < this.blinkUntil) return 1;
+    return this.sleeping ? SLEEPY_LID : 0;
+  }
+
+  /** True once thinking has gone on long enough to count as waiting. */
+  get waiting(): boolean {
+    return this.mode === 'thinking' && this.now() - this.thinkingSince >= WAITING_AFTER;
+  }
+
+  get targetLook(): [number, number] {
+    return this.mode === 'thinking' && !this.waiting ? LOOK_UP : [0, 0];
+  }
+
+  get targetHappy(): number {
+    return this.now() < this.happyUntil ? 1 : 0;
+  }
+
   get targetEyeScale(): number {
     return this.now() < this.wideUntil ? WIDE_EYE : 1;
   }
@@ -81,6 +118,9 @@ export class FaceView {
   private lips: Point[] = MOUTHS[REST];
   private eyeOpen = 1;
   private eyeScale = 1;
+  private lid = 0;
+  private look: [number, number] = [0, 0];
+  private happy = 0;
   private last = 0;
   private start = performance.now();
   private nextBlink = 0;
@@ -139,6 +179,11 @@ export class FaceView {
       this.lips = lerpPoints(this.lips, MOUTHS[c.targetCode()], ease(dt, EASE_MS));
       this.eyeOpen += (c.targetEyeOpen - this.eyeOpen) * ease(dt, EYE_EASE_MS);
       this.eyeScale += (c.targetEyeScale - this.eyeScale) * ease(dt, EYE_EASE_MS);
+      const k = ease(dt, EYE_EASE_MS);
+      this.lid += (c.targetLid - this.lid) * ease(dt, LID_EASE_MS);
+      const [tx, ty] = c.targetLook;
+      this.look = [this.look[0] + (tx - this.look[0]) * k, this.look[1] + (ty - this.look[1]) * k];
+      this.happy += (c.targetHappy - this.happy) * ease(dt, HAPPY_EASE_MS);
     }
     this.draw();
     if (this.settled()) this.sleepUntilBlink(now);
@@ -151,11 +196,18 @@ export class FaceView {
   private settled(): boolean {
     const c = this.controller;
     if (c.mode === 'speaking' || faceMoves(this.face, c.mode)) return false;
+    // Thinking keeps drawing: it turns into waiting, and waiting spins the highlight.
+    if (c.mode === 'thinking') return false;
+    const [tx, ty] = c.targetLook;
     const target = MOUTHS[c.targetCode()];
     const near = (a: number, b: number) => Math.abs(a - b) < 0.002;
     return (
       near(this.eyeOpen, c.targetEyeOpen) &&
       near(this.eyeScale, c.targetEyeScale) &&
+      near(this.lid, c.targetLid) &&
+      near(this.happy, c.targetHappy) &&
+      near(this.look[0], tx) &&
+      near(this.look[1], ty) &&
       this.lips.every(([x, y], i) => Math.abs(x - target[i][0]) < 0.05 && Math.abs(y - target[i][1]) < 0.05)
     );
   }
@@ -169,8 +221,11 @@ export class FaceView {
     const c = this.controller;
     const viseme = c.targetCode();
     const common = { mode: c.mode, viseme, compact: this.compact, palette: this.face.palette };
-    if (this.still) return { ...common, eyeOpen: c.targetEyeOpen, eyeScale: 1, lips: MOUTHS[viseme], elapsed: 0 };
-    return { ...common, eyeOpen: this.eyeOpen, eyeScale: this.eyeScale, lips: this.lips, elapsed: (performance.now() - this.start) / 1000 };
+    const elapsed = (performance.now() - this.start) / 1000;
+    if (this.still)
+      return { ...common, eyeOpen: c.targetEyeOpen, eyeScale: 1, lips: MOUTHS[viseme], elapsed: 0, lid: c.sleeping ? SLEEPY_LID : 0, look: c.targetLook, glint: null, happy: c.targetHappy };
+    const glint = c.waiting ? -Math.PI / 2 + ((elapsed / GLINT_TURN) % 1) * Math.PI * 2 : null;
+    return { ...common, eyeOpen: this.eyeOpen, eyeScale: this.eyeScale, lips: this.lips, elapsed, lid: this.lid, look: this.look, glint, happy: this.happy };
   }
 
   private resize(): void {

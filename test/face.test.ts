@@ -58,3 +58,25 @@ describe('the emkay face', () => {
     expect(f.badge.corner / (2 * f.badge.radius)).toBeCloseTo(96 / 512);
   });
 });
+
+describe('expressive eyes', () => {
+  it('looks up while thinking, then waits with the spinning highlight; blinks with a lid; can be happy', async () => {
+    const { FaceController } = await import('../src/face/face');
+    let t = 0;
+    const c = new FaceController(() => t);
+    expect(c.targetLid).toBe(0);
+    c.blink();
+    expect(c.targetLid).toBe(1);
+    t = 1000;
+    c.setMode('thinking');
+    expect(c.targetLook[1]).toBeLessThan(0);
+    expect(c.waiting).toBe(false);
+    t = 4000;
+    expect(c.waiting).toBe(true);
+    expect(c.targetLook).toEqual([0, 0]);
+    expect(c.express('happy')).toBe(true);
+    expect(c.targetHappy).toBe(1);
+    t = 7000;
+    expect(c.targetHappy).toBe(0);
+  });
+});

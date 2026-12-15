@@ -4,7 +4,10 @@
   "title": "Emkay",
   "author": "Andreas Lorensen (emkay.ai)",
   "license": "Apache-2.0",
-  "eyes": "lens",
+  "eyes": {
+    "style": "lens",
+    "expressive": true
+  },
   "mouth": {
     "style": "outline",
     "stroke": 21,

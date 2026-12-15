@@ -56,7 +56,7 @@ screen without stretching.
 
 | Kind | Name | Options |
 |---|---|---|
-| eyes | `lens` | none. visage's eyes: a grey ring with a white arc on top, the ring 57 and the stroke 28 of a slot radius of 71. |
+| eyes | `lens` | `expressive` (default false). visage's eyes: a grey ring with a white arc on top, the ring 57 and the stroke 28 of a slot radius of 71. Without `expressive` they squash to blink and think, as visage's do. With it they stay round: a lid slides down to blink and droops when sleepy, thinking looks up and aside, thinking longer than 2.5 s spins the highlight round the ring (waiting), and `happy` closes them to ^^ with a deeper smile. |
 | mouth | `outline` | `stroke`: line width in viseme box units, 15.1 by default. `lift`: extra lift at the corners, growing with the distance from the centre (13 gives the Emkay icon's smile). Listening shows seven accent bars. |
 | backdrop | `image` | `image`: a picture relative to the pack. `x`, `y`, `w`, `h`: where it goes on the frame. |
 

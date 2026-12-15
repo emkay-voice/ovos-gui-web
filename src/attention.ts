@@ -29,6 +29,9 @@ export class Attention {
     const role = statusRole(topic);
     const mode = this.face.mode;
     switch (role) {
+      case 'expression':
+        if (typeof data.name === 'string') this.face.express(data.name);
+        break;
       case 'listenStart':
         this.show('listening');
         this.face.widen();

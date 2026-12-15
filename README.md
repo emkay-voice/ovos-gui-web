@@ -91,7 +91,9 @@ The raw results are in `docs/measure-*.json`.
   `SYSTEM_idle` names no page, so the namespace beneath shows. It also keeps the `gui.ambient.*` payloads.
 - **Face** (`src/face/`). It draws face packs with the animation ported from visage: visemes 0–6 with tweening,
   blink, widen and the thinking squint. Listening shows the accent bars.
-  Status topics drive it by their gui-1.md 5.3 names and their legacy aliases.
+  Status topics drive it by their gui-1.md 5.3 names and their legacy aliases. A skill asks for an expression with
+  `ovos.face.expression` (or visage's `visage.face.expression`) and `{"name": "blink" | "surprised" | "happy" |
+  "sleepy"}`. The `emkay` face has expressive eyes: they keep their round shape (see docs/FACE_PACKS.md).
   - **Reduced motion.** The face holds still, and the mouth still switches visemes while speaking.
   - **Sleeping at rest.** Between blinks the face draws nothing.
   - **Sizing.** It fits any screen without stretching. On a narrow screen the page is full and the face is a badge in

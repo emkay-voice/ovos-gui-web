@@ -12,7 +12,8 @@ export type Role =
   | 'speakEnd'
   | 'visemes'
   | 'sleep'
-  | 'awoken';
+  | 'awoken'
+  | 'expression';
 
 const SPEC: Record<string, Role> = {
   'ovos.listener.wakeword': 'listenStart',
@@ -31,6 +32,8 @@ const SPEC: Record<string, Role> = {
   'ovos.audio.output.visemes': 'visemes',
   'ovos.listener.sleep': 'sleep',
   'ovos.listener.awoken': 'awoken',
+  // A skill asks the face for an expression: data.name, optional data.seconds (visage's face_remote.dart).
+  'ovos.face.expression': 'expression',
 };
 
 const LEGACY: Record<string, string> = {
@@ -49,6 +52,7 @@ const LEGACY: Record<string, string> = {
   'enclosure.mouth.viseme_list': 'ovos.audio.output.visemes',
   'recognizer_loop:sleep': 'ovos.listener.sleep',
   'mycroft.awoken': 'ovos.listener.awoken',
+  'visage.face.expression': 'ovos.face.expression',
 };
 
 export const statusRole = (topic: string): Role | undefined => SPEC[LEGACY[topic] ?? topic];
