@@ -123,6 +123,10 @@ th { color: var(--muted); font-weight: 600; }
 .timer .alert { display: flex; flex-direction: column; align-items: center; gap: 4px; } .timer .alert.done { color: var(--accent); }
 .page .mid { font-size: clamp(40px, 10vmin, 96px); font-variant-numeric: tabular-nums; font-weight: 300; }
 .list li.done { outline: 2px solid var(--accent); }
+.list li .flat { margin-left: auto; }
+.ocp li { cursor: pointer; } .ocp li.current { outline: 2px solid var(--accent); }
+.ocp li.section { background: none; color: var(--muted); padding: 4px 4px 0; cursor: default; }
+.cover.small { width: 56px; height: 56px; border-radius: 10px; font-size: 1.4em; }
 .transport { display: flex; gap: 16px; align-items: center; }
 .page button.flat { border: 0; background: transparent; padding: 10px; font-size: 1.4em; }
 .player img, .player .cover { width: min(50vmin, 320px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; background: var(--card); display: grid; place-items: center; font-size: 3em; }

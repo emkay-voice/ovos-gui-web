@@ -126,6 +126,59 @@ export function registerSkillPage(key: string, page: Template): void {
   SKILL_PAGES[key] = page;
 }
 
+const alarmParams = (a: Json): Json => ({ alarmIndex: a.alarmIndex as string, alarmContext: 'overview', alarmName: a.alarmName as string });
+
+/** "ovos-skill-youtube-music.openvoiceos" -> "youtube music". */
+const skillName = (id: unknown) =>
+  str(id).replace(/\.openvoiceos$/, '').replace(/\.[a-z0-9_-]+$/, '').replace(/^(ovos-skill-|skill-ovos-|skill-)/, '').replace(/[-_]+/g, ' ').trim();
+
+const entries = (model: unknown): Json[] => {
+  const data = model && typeof model === 'object' ? (model as Json).data : undefined;
+  return (Array.isArray(data) ? data : []).filter((x): x is Json => !!x && typeof x === 'object');
+};
+
+/** One OCP entry; a tap plays it, sending what OCP's own QML sends (`playlist.play` / `search.play`, the entry as `playlistData`). */
+function entryRow(e: Json, current: string, event: string, ctx: TemplateContext): HTMLElement {
+  const quiet: TemplateContext = { send: ctx.send, fault: () => {} };
+  const cover = imageSrc(e.image, quiet) ?? imageSrc(e.source, quiet);
+  const length = num(e.duration) ? `${Math.floor(num(e.duration)! / 60000)}:${String(Math.floor((num(e.duration)! / 1000) % 60)).padStart(2, '0')}` : '';
+  return h(
+    'li',
+    { class: `${current && e.uri === current ? 'current' : ''}`, role: 'button', tabindex: '0', onclick: () => ctx.send(event, { playlistData: e }) },
+    cover ? withFallback(h('img', { src: cover, alt: '' }) as HTMLImageElement) : h('div', { class: 'cover small' }, '♪'),
+    h('div', {}, h('strong', {}, str(e.track) || 'Untitled'), h('span', {}, [skillName(e.album), length].filter(Boolean).join(' · '))),
+  );
+}
+
+const ocpSuggestions: Template = (d, ctx) => {
+  const playlist = entries(d.playlistModel);
+  const inPlaylist = new Set(playlist.map((e) => e.uri));
+  const results = entries(d.searchModel).filter((e) => !inPlaylist.has(e.uri));
+  const current = str(d.uri);
+  return page(
+    'list ocp',
+    h('h1', {}, playlist.length ? 'Playlist' : 'Search results'),
+    h(
+      'ul',
+      {},
+      ...playlist.map((e) => entryRow(e, current, 'playlist.play', ctx)),
+      ...(playlist.length && results.length ? [h('li', { class: 'section' }, 'Search results')] : []),
+      ...results.map((e) => entryRow(e, current, 'search.play', ctx)),
+    ),
+  );
+};
+
+const ocpHome: Template = (d, ctx) => {
+  const cards = (Array.isArray(d.skillCards) ? d.skillCards : []).filter((x): x is Json => !!x && typeof x === 'object');
+  if (cards.length)
+    return page('grid ocp', h('h1', {}, 'Media'), h('div', { class: 'tiles' }, ...cards.slice(0, 6).map((c) => {
+      const img = imageSrc(c.image, { send: ctx.send, fault: () => {} });
+      return h('figure', {}, img ? h('img', { src: img, alt: '' }) : h('div', { class: 'plain' }), h('figcaption', {}, str(c.title) || skillName(c.skill_id)));
+    })));
+  const current = str(d.uri);
+  return page('list ocp', h('h1', {}, 'Recent'), h('ul', {}, ...entries(d.playlistModel).map((e) => entryRow(e, current, 'playlist.play', ctx))));
+};
+
 export const SKILL_PAGES: Record<string, Template> = {
   'ovos-skill-date-time.openvoiceos/time': (d) => {
     const { time, ampm } = timeParts(d);
@@ -152,7 +205,7 @@ export const SKILL_PAGES: Record<string, Template> = {
       h('ul', { class: 'chips' }, chip(blank(d.sunrise) ? MISSING : str(d.sunrise), 'sunrise 🌅'), chip(blank(d.sunset) ? MISSING : str(d.sunset), 'sunset 🌇')),
     ),
 
-  'ovos-skill-alerts.openvoiceos/Timer': (d) => {
+  'ovos-skill-alerts.openvoiceos/Timer': (d, ctx) => {
     const active = d.activeTimers as Json | undefined;
     const timers = (Array.isArray(active?.timers) ? (active!.timers as Json[]) : []).filter((t) => t && typeof t === 'object');
     // The skill updates timeDelta every second; between updates the page counts down on its own.
@@ -172,11 +225,13 @@ export const SKILL_PAGES: Record<string, Template> = {
             const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
             left.textContent = `${hh ? `${hh}:${String(mm).padStart(2, '0')}` : mm}:${String(ss).padStart(2, '0')}`;
           }),
+          // as the skill's own TimerCard sends it
+          h('button', { class: 'flat', 'aria-label': t.expired === true ? 'Stop' : 'Cancel', onclick: () => ctx.send('ovos.alerts.cancel_timer', { timer: t }) }, t.expired === true ? '■' : '✕'),
         );
       }),
     );
   },
-  'ovos-skill-alerts.openvoiceos/AlarmsOverviewCard': (d) => {
+  'ovos-skill-alerts.openvoiceos/AlarmsOverviewCard': (d, ctx) => {
     const alarms = (Array.isArray(d.activeAlarms) ? (d.activeAlarms as Json[]) : []).filter((a) => a && typeof a === 'object');
     return page(
       'list alarms',
@@ -185,7 +240,14 @@ export const SKILL_PAGES: Record<string, Template> = {
         'ul',
         {},
         ...alarms.map((a) =>
-          h('li', { class: a.alarmExpired === true ? 'done' : '' }, h('div', {}, h('strong', {}, `${str(a.alarmTime)} ${str(a.alarmAmPm)}`.trim()), h('span', {}, [str(a.alarmName) || 'Alarm', str(a.alarmRepeatStr)].filter(Boolean).join(' · ')))),
+          h(
+            'li',
+            { class: a.alarmExpired === true ? 'done' : '' },
+            h('div', {}, h('strong', {}, `${str(a.alarmTime)} ${str(a.alarmAmPm)}`.trim()), h('span', {}, [str(a.alarmName) || 'Alarm', str(a.alarmRepeatStr)].filter(Boolean).join(' · '))),
+            // as the skill's own AlarmButtonView sends them
+            a.alarmExpired === true && h('button', { class: 'flat', 'aria-label': 'Snooze', onclick: () => ctx.send('ovos.alerts.snooze_alarm', alarmParams(a)) }, '💤'),
+            h('button', { class: 'flat', 'aria-label': 'Cancel', onclick: () => ctx.send('ovos.alerts.cancel_alarm', alarmParams(a)) }, '✕'),
+          ),
         ),
       ),
     );
@@ -205,5 +267,7 @@ export const SKILL_PAGES: Record<string, Template> = {
 
   'ovos.common_play/PlayerLoader': nowPlaying,
   'ovos.common_play/OVOSSyncPlayer': nowPlaying,
+  'ovos.common_play/SuggestionsView': ocpSuggestions,
+  'ovos.common_play/Home': ocpHome,
   'ovos.common_play/busy': () => page('loading', h('div', { class: 'spinner', 'aria-hidden': 'true' }), h('p', {}, 'Looking for something to play…')),
 };

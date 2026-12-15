@@ -40,3 +40,27 @@ describe('skill pages', () => {
     expect(weatherIcon(99)).toBe('☁️');
   });
 });
+
+describe('OCP lists and the alerts buttons', () => {
+  it('plays an entry from the search results as OCP’s own page does', () => {
+    const sent: unknown[] = [];
+    const c = { send: (e: string, d?: unknown) => sent.push([e, d]), fault: () => {} };
+    const entry = { uri: 'https://x/1', track: 'Jazz FM', album: 'ovos-skill-radio.openvoiceos', duration: 0 };
+    const el = render('SuggestionsView', { searchModel: { data: [entry] }, playlistModel: { data: [] } }, c, 'ovos.common_play')!;
+    expect(el.querySelector('h1')!.textContent).toBe('Search results');
+    expect(el.textContent).toContain('radio');
+    (el.querySelector('li') as HTMLElement).click();
+    expect(sent).toEqual([['search.play', { playlistData: entry }]]);
+  });
+  it('cancels a timer and snoozes an alarm with what the skill’s QML sends', () => {
+    const sent: [string, any][] = [];
+    const c = { send: (e: string, d?: unknown) => sent.push([e, d]), fault: () => {} };
+    const timer = { alertId: 't1', timerName: 'eggs', timeDelta: '04:59', expired: false };
+    render('Timer', { activeTimers: { timers: [timer] } }, c, 'ovos-skill-alerts.openvoiceos')!.querySelector('button')!.click();
+    expect(sent[0]).toEqual(['ovos.alerts.cancel_timer', { timer }]);
+    const alarm = { alarmIndex: '3', alarmTime: '7:00', alarmAmPm: 'AM', alarmName: 'wake', alarmExpired: true };
+    const el = render('AlarmsOverviewCard', { activeAlarms: [alarm] }, c, 'ovos-skill-alerts.openvoiceos')!;
+    (el.querySelector('button[aria-label=Snooze]') as HTMLButtonElement).click();
+    expect(sent[1]).toEqual(['ovos.alerts.snooze_alarm', { alarmIndex: '3', alarmContext: 'overview', alarmName: 'wake' }]);
+  });
+});

@@ -121,7 +121,7 @@ The raw results are in `docs/measure-*.json`.
   - A `SYSTEM_` template this client does not know is declined as a no-op (gui-1.md 6.5), so the face stays.
 - **Skill pages** (`src/skills.ts`). The skills OVOS ships with show their own QML pages, not templates. This client
   draws them from the same session data, as visage does: the clock and date of `ovos-skill-date-time`, the weather
-  pages of `ovos-skill-weather`, timers, alarms and lists of `ovos-skill-alerts`, and OCP's player.
+  pages of `ovos-skill-weather`, timers, alarms and lists of `ovos-skill-alerts` (with their cancel and snooze buttons), and OCP's player, search results and home.
   `registerSkillPage('<skill_id>/<page>', …)` adds one. Any other page shows what it can read (an image, or a title
   and a text); with nothing to read it is declined and the face stays. Skills bringing their own pages is planned.
 - **Pages as data** (`src/pages.ts`, issue #4). `ovos-page/1`: a page is a small JSON tree of blocks bound to the
