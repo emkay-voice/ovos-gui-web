@@ -42,6 +42,12 @@
 &.fullscreen .face { opacity: 0; pointer-events: none; transition: opacity .3s; }
 &.fullscreen.peek .face { opacity: 1; pointer-events: auto; inset: auto calc(16px + var(--gui1-inset-right, 0px)) calc(16px + var(--gui1-inset-bottom, 0px)) auto; width: clamp(64px, 16vmin, 128px); height: clamp(64px, 16vmin, 128px); }
 &.fullscreen .link { display: none; }
+.speech { justify-content: flex-end; gap: .6em; font-size: clamp(20px, 3.4vmin, 32px); }
+/* Narrow: the last line stays clear of the face's badge in the corner. */
+&.content .speech { padding-bottom: calc(var(--pad) + var(--gui1-inset-bottom, 0px) + clamp(64px, 16vmin, 128px) + 8px); }
+@media (min-aspect-ratio: 4/3) and (min-width: 720px) { &.content .speech { padding-bottom: calc(var(--pad) + var(--gui1-inset-bottom, 0px)); } }
+.speech .line { color: var(--muted); line-height: 1.35; }
+.speech .line.now { color: var(--ink); }
 .link { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); opacity: .7; }
 .link.up { background: var(--ok); opacity: .35; }
 

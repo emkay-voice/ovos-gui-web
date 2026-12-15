@@ -114,6 +114,11 @@ The raw results are in `docs/measure-*.json`.
   pages of `ovos-skill-weather`, timers, alarms and lists of `ovos-skill-alerts`, and OCP's player.
   `registerSkillPage('<skill_id>/<page>', …)` adds one. Any other page shows what it can read (an image, or a title
   and a text); with nothing to read it is declined and the face stays. Skills bringing their own pages is planned.
+- **Show what is said** (`src/speech.ts`). When no skill shows a page and the answer is long, the spoken text becomes a
+  page. A line appears when its audio starts and its words come in over its visemes, never ahead of the speech, so a
+  joke's punchline shows as it is said. A line right after another continues the page; it goes 8 s after the last
+  line, or at once on a new question or a skill's own page. `speech: 'off' | 'long' | 'always'` (default `long`), or
+  `setSpeech()`.
 - **Screensavers** fill the screen with no face over them: a page whose data has `"fullscreen": true`, and
   `ovos-skill-hygge` and `ovos-skill-photo-frame` until they say it themselves. A touch shows the face for a moment, to
   talk. A host can turn it off (`mount(…, { fullscreen: false })` or `setFullscreen(false)`): then the face stays as the

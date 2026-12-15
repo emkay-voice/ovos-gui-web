@@ -5,6 +5,8 @@
 import { Attention } from './attention';
 import { FaceController, FaceView } from './face/face';
 import { bundledFace, loadFace } from './face/packs';
+import { SpeechPage, type SpeechMode } from './speech';
+import { statusRole } from './status';
 import { Gui1Client, Transport } from './gui1/client';
 import { Frame, Json, focusFrame, interactionFrame } from './gui1/frames';
 import { GuiState } from './state';
@@ -19,6 +21,8 @@ export interface DisplayOptions {
   trustedOrigins?: string[];
   /** Screensavers (see SCREENSAVERS) fill the screen with no face over them; false keeps the face as a badge. Default true. */
   fullscreen?: boolean;
+  /** Show what is said when no skill shows a page: 'off', 'long' answers (default) or 'always'. */
+  speech?: SpeechMode;
   /** Called on a tap on the face: ask OVOS to listen (a core bus `mycroft.mic.listen`). */
   onTalk?: () => void;
   captions?: boolean;
@@ -35,6 +39,8 @@ export interface Display {
   setFace(ref: string): Promise<void>;
   /** Whether screensavers fill the screen with no face over them. */
   setFullscreen(on: boolean): void;
+  /** When to show what is said. */
+  setSpeech(mode: SpeechMode): void;
   stop(): void;
 }
 
@@ -86,11 +92,15 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   wide.addEventListener('change', () => refresh());
   let shownKey = '';
   let captionTimer: ReturnType<typeof setTimeout> | undefined;
+  const speech = new SpeechPage(options.speech ?? 'long', () => {
+    shownKey = '';
+    refresh();
+  });
 
   const refresh = () => {
     const ns = state.current;
     const asPage = ns && ns.template && !FACE_TEMPLATES.has(ns.template);
-    const key = ns ? `${ns.skillId}|${ns.template}|${JSON.stringify(ns.data)}` : '';
+    const key = (ns ? `${ns.skillId}|${ns.template}|${JSON.stringify(ns.data)}` : '') + (speech.open ? '|speech' : '');
     if (key !== shownKey) {
       shownKey = key;
       const el =
@@ -100,7 +110,8 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
           fault: (m) => fault(`${ns.template}: ${m}`),
         }, ns.skillId);
       if (asPage && !el) fault(`${ns.template}: not a template this display renders; declined`);
-      page.replaceChildren(...(el ? [el] : []));
+      if (el) speech.close();
+      page.replaceChildren(...(el ? [el] : speech.open ? [speech.el] : []));
       if (ns?.template === 'SYSTEM_face') controller.sleeping = Boolean(ns.data.sleeping);
     }
     const content = page.childElementCount > 0;
@@ -108,6 +119,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     display.classList.toggle('fullscreen', full);
     if (!full) display.classList.remove('peek');
     display.classList.toggle('content', content);
+    display.classList.toggle('speaking-page', content && page.firstElementChild === speech.el);
     display.classList.toggle('resting', !content);
     view.compact = content && !wide.matches;
     view.sync();
@@ -128,6 +140,12 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     state.apply(frame);
     if (frame.type === 'status') {
       attention.handle(frame.eventName, frame.data);
+      const role = statusRole(frame.eventName);
+      if (role === 'thinkEnd' && frame.eventName.endsWith('speak') && typeof frame.data.utterance === 'string') speech.said(frame.data.utterance);
+      else if (role === 'speakStart') speech.started();
+      else if (role === 'visemes') speech.timing(frame.data.visemes);
+      else if (role === 'speakEnd') speech.ended();
+      else if (role === 'listenStart' || role === 'thinkStart') speech.close();
       if (options.captions !== false && frame.eventName === 'ovos.utterance.speak' && typeof frame.data.utterance === 'string') {
         caption.textContent = frame.data.utterance;
         clearTimeout(captionTimer);
@@ -158,6 +176,10 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     state,
     face: controller,
     setFace,
+    setSpeech: (mode: SpeechMode) => {
+      speech.mode = mode;
+      if (mode === 'off') speech.close();
+    },
     setFullscreen: (on: boolean) => {
       fullscreenOn = on;
       refresh();
