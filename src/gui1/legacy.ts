@@ -147,6 +147,11 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 export interface LegacyOptions {
   sessionId?: string;
+  /**
+   * Milliseconds to gather the legacy messages of one change before sending GUI-1 frames (default 30). ovos-gui
+   * may send a page before the data it shows; gathered, the page arrives with its data. 0 sends at once.
+   */
+  settleMs?: number;
   /** Sent on the GUI socket when it opens, as mycroft-gui does; ovos-gui then replays its state. */
   hello?: Json;
 }
@@ -223,8 +228,16 @@ export class LegacyBridge implements Transport {
       return;
     }
     this.state.apply(m);
-    if (this.welcomed) this.diff();
+    if (!this.welcomed) return;
+    const wait = this.options.settleMs ?? 30;
+    if (!wait) return this.diff();
+    if (!this.pending) this.pending = setTimeout(() => {
+      this.pending = undefined;
+      this.diff();
+    }, wait);
   }
+
+  private pending?: ReturnType<typeof setTimeout>;
 
   /** The GUI-1 frames for what changed since the last message. */
   private diff(): void {

@@ -25,7 +25,7 @@
 &.content .page-area { display: block; }
 
 /* Narrow: the page fills the screen and the face is a badge in the corner. */
-&.content .face { inset: auto 16px 16px auto; width: clamp(64px, 16vmin, 128px); height: clamp(64px, 16vmin, 128px); }
+&.content .face { inset: auto calc(16px + var(--gui1-inset-right, 0px)) calc(16px + var(--gui1-inset-bottom, 0px)) auto; width: clamp(64px, 16vmin, 128px); height: clamp(64px, 16vmin, 128px); }
 /* Wide: the full face on the left, the page on the right; neither is stretched. */
 @media (min-aspect-ratio: 4/3) and (min-width: 720px) {
   &.content .face { inset: 0 auto 0 0; width: 36%; height: 100%; }
@@ -41,7 +41,11 @@
 .link.up { background: var(--ok); opacity: .35; }
 
 .page {
-  box-sizing: border-box; height: 100%; overflow: auto; padding: clamp(16px, 5vmin, 48px);
+  /* A host's own buttons keep the --gui1-inset-* edges free (top, right, bottom, left). */
+  --pad: clamp(16px, 5vmin, 48px);
+  box-sizing: border-box; height: 100%; overflow: auto;
+  padding: calc(var(--pad) + var(--gui1-inset-top, 0px)) calc(var(--pad) + var(--gui1-inset-right, 0px))
+    calc(var(--pad) + var(--gui1-inset-bottom, 0px)) calc(var(--pad) + var(--gui1-inset-left, 0px));
   display: flex; flex-direction: column; gap: 16px; font-size: clamp(16px, 2.6vmin, 24px);
 }
 .page h1 { margin: 0; font-size: 1.6em; line-height: 1.15; }

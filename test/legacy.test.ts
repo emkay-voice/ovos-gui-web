@@ -26,7 +26,7 @@ const recording = readFileSync('test/fixtures/legacy_templates_show_all.jsonl', 
 async function bridged() {
   const gui = new FakeChannel(),
     core = new FakeChannel();
-  const bridge = new LegacyBridge(gui, core);
+  const bridge = new LegacyBridge(gui, core, { settleMs: 0 });
   const frames: Json[] = [];
   bridge.onMessage = (t) => frames.push(JSON.parse(t));
   await bridge.open();
@@ -96,7 +96,7 @@ describe('LegacyBridge', () => {
 
   it('starts from nothing when it asks ovos-gui to replay its state', async () => {
     const gui = new FakeChannel();
-    const bridge = new LegacyBridge(gui, null, { hello: { type: 'mycroft.gui.connected', gui_id: 'x' } });
+    const bridge = new LegacyBridge(gui, null, { settleMs: 0, hello: { type: 'mycroft.gui.connected', gui_id: 'x' } });
     await bridge.open();
     gui.push({ type: 'mycroft.session.list.insert', namespace: 'mycroft.system.active_skills', position: 0, data: [{ skill_id: 'old' }] });
     bridge.send(JSON.stringify({ type: 'hello' }));
@@ -110,5 +110,20 @@ describe('LegacyBridge', () => {
     s.apply({ type: 'mycroft.gui.list.insert', namespace: 'a', position: 0, data: [{ page: 'SYSTEM_TextFrame' }] });
     s.apply({ type: 'mycroft.session.list.remove', namespace: 'mycroft.system.active_skills', position: 0, items_number: 1 });
     expect(s.shown()).toEqual([]);
+  });
+
+  it('gathers a page and the data that follows it into one template frame', async () => {
+    const gui = new FakeChannel();
+    const bridge = new LegacyBridge(gui, null, { settleMs: 20 });
+    const frames: Json[] = [];
+    bridge.onMessage = (t) => frames.push(JSON.parse(t));
+    await bridge.open();
+    bridge.send(JSON.stringify({ type: 'hello' }));
+    gui.push({ type: 'mycroft.session.list.insert', namespace: 'mycroft.system.active_skills', position: 0, data: [{ skill_id: 's' }] });
+    gui.push({ type: 'mycroft.gui.list.insert', namespace: 's', position: 0, data: [{ page: 'SYSTEM_TextFrame' }] });
+    gui.push({ type: 'mycroft.session.set', namespace: 's', data: { text: 'late' } });
+    await new Promise((r) => setTimeout(r, 40));
+    expect(frames.map((f) => f.type)).toEqual(['welcome', 'snapshot', 'template', 'activated']);
+    expect(frames[2].data).toEqual({ text: 'late' });
   });
 });

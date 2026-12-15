@@ -147,7 +147,9 @@ end-to-end test runs it against ovos-gui 1.5.4a1. On the page: `?legacy=ws://hos
 gives the bridge its own channels to the OVOS in its worker.
 
 **As a library.** `npm run build:lib` makes `dist-lib/`: `ovos-gui-web.js`, `ovos-gui-web.css` (every rule scoped
-to `.gui1-display`) and the Mark 1 pack as its own chunk. A tag `vX.Y.Z` releases it as `ovos-gui-web.tar.gz`.
+to `.gui1-display`) and the Mark 1 pack as its own chunk. A host with buttons of its own over the display keeps
+edges free with `--gui1-inset-top`, `-right`, `-bottom` and `-left`: pages pad by them and the badge sits inside
+them. A tag `vX.Y.Z` releases it as `ovos-gui-web.tar.gz`.
 
 ## Credits
 
