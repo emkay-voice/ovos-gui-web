@@ -1,4 +1,9 @@
-# ovos-gui-web
+# <img src='https://raw.githubusercontent.com/emkay-voice/ovos-gui-web/main/icon.png' card_color='#000000' width='50' height='50' style='vertical-align:bottom'/> ovos-gui-web
+
+> **Concept** – an idea being tried out: built, but not yet used day to day.
+> It may change a lot, or be dropped. Not in the Emkay store yet.
+
+Emkay's screen, written for the web: the face, and what skills show, in a few kilobytes. Made for [Emkay](https://emkay.ai), works on any OpenVoiceOS.
 
 A web-native [OVOS](https://openvoiceos.org) GUI-1 client. Faces come as packs drawn on a 2D canvas, the GUI-1
 templates are plain HTML, and it talks the GUI-1 adapter wire protocol that
@@ -9,7 +14,7 @@ browser-first assistants like [Emkay](https://emkay.ai) than visage's Flutter we
 (below). Visage stays the reference client. Everything here follows its behaviour and the GUI-1 spec, and anything
 found here goes back to visage and the spec as findings.
 
-![The demo: the emkay face at rest, a status page with the face as a badge, a grid with the badge, and the same grid beside the full face on a wide screen](docs/screens.png)
+![The demo: the emkay face at rest, a status page with the face as a badge, a grid with the badge, and the same grid beside the full face on a wide screen](https://raw.githubusercontent.com/emkay-voice/ovos-gui-web/main/docs/screens.png)
 
 **[Try the demo](https://emkay.ai/ovos-gui-web/).** It replays visage's recordings of `ovos-skill-gui1-demo`,
 so it needs no OVOS. The menu in the corner switches between the bundled faces.
@@ -17,7 +22,7 @@ so it needs no OVOS. The menu in the corner switches between the bundled faces.
 ## Faces are packs
 
 A face is a pack: a manifest saying which eyes and mouth to draw, where they go, the shape of the small face and the
-colours. [docs/FACE_PACKS.md](docs/FACE_PACKS.md) describes the format, `ovos-face/1`.
+colours. [docs/FACE_PACKS.md](https://github.com/emkay-voice/ovos-gui-web/blob/main/docs/FACE_PACKS.md) describes the format, `ovos-face/1`.
 
 | Pack | Kind | |
 |---|---|---|
@@ -25,7 +30,7 @@ colours. [docs/FACE_PACKS.md](docs/FACE_PACKS.md) describes the format, `ovos-fa
 | `emkay` | data | The Emkay app icon: visage's parts placed as on the icon, a deeper smile and a rounded-square badge. |
 | `mark1` | code | The Mycroft Mark 1: the faceplate, 12-LED rings and the 32 × 8 matrix mouth with the firmware's bitmaps. Loaded only when chosen. |
 
-![The three packs at rest, listening, speaking and as the badge over a page](docs/packs.png)
+![The three packs at rest, listening, speaking and as the badge over a page](https://raw.githubusercontent.com/emkay-voice/ovos-gui-web/main/docs/packs.png)
 
 - **Data packs** are JSON and run no code, so they may come from anywhere:
   `?face=https://example.org/owl/pack.json`.
@@ -52,7 +57,7 @@ e2e/stack.sh          # starts ovos-messagebus and ovos-gui with the adapter
 npm run build && npm run e2e
 ```
 
-![The end-to-end run: rest, listening, thinking, a text page, a list while speaking, and a confirm question](docs/e2e.png)
+![The end-to-end run: rest, listening, thinking, a text page, a list while speaking, and a confirm question](https://raw.githubusercontent.com/emkay-voice/ovos-gui-web/main/docs/e2e.png)
 
 ## Measured
 
@@ -158,10 +163,14 @@ to `.gui1-display`) and the Mark 1 pack as its own chunk. A host with buttons of
 edges free with `--gui1-inset-top`, `-right`, `-bottom` and `-left`: pages pad by them and the badge sits inside
 them. A tag `vX.Y.Z` releases it as `ovos-gui-web.tar.gz`.
 
-## Credits
+## Questions and ideas
+
+Ask, share an idea or show what you made in [Emkay's discussions](https://github.com/orgs/emkay-voice/discussions) – reading needs no account. Something that doesn't work goes in this repo's [issues](https://github.com/emkay-voice/ovos-gui-web/issues).
+
+## License
+
+Apache-2.0. Made by [emkay-voice](https://github.com/emkay-voice), maintained by Andreas Lorensen.
 
 The faces (including the Mark 1 faceplate and bitmaps), the viseme shapes, the attention timing, the status topics
 and the demo recordings are ported from
-[ovos-gui-visage](https://github.com/OscillateLabsLLC/ovos-gui-visage) by Oscillate Labs, Apache-2.0. See `NOTICE`.
-
-Apache-2.0.
+[ovos-gui-visage](https://github.com/OscillateLabsLLC/ovos-gui-visage) by Oscillate Labs, Apache-2.0. See [NOTICE](https://github.com/emkay-voice/ovos-gui-web/blob/main/NOTICE).
