@@ -166,7 +166,8 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   let shownKey = '';
   let captionTimer: ReturnType<typeof setTimeout> | undefined;
   const speech = new SpeechPage(options.speech ?? 'long', () => {
-    shownKey = '';
+    // never a key a screen can have ('' is the empty screen's): the next refresh always draws
+    shownKey = '\u0000';
     refresh();
   });
 
@@ -185,7 +186,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       })
       .catch((e) => fault(`${key}: its page could not be used (${(e as Error).message})`))
       .finally(() => {
-        shownKey = '';
+        shownKey = '\u0000';
         refresh();
       });
     return true;
@@ -195,7 +196,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   // the screen as the media player (media.ts): OCP's video page shows its <video>
   const media = new MediaService((type, data = {}) => send({ type: 'bus', msg_type: type, data }));
   media.changed = () => {
-    shownKey = '';
+    shownKey = '\u0000';
     refresh();
   };
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
