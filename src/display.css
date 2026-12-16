@@ -15,6 +15,9 @@
   /* sizes and the wide layout follow the display, not the window: beside a terminal or an editor it is narrow */
   container-type: size;
 }
+@keyframes page-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes turn-next { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@keyframes turn-prev { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
 @keyframes bubble-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 .gui1-display {
 
@@ -116,6 +119,10 @@
 .page .pager .dot { width: 26px; min-height: 26px; padding: 0; }
 .page .pager .dot::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--line); transition: background .2s, transform .2s; }
 .page .pager .dot.on::after { background: var(--accent); transform: scale(1.25); }
+.page.enter { animation: page-in .32s cubic-bezier(.2,.8,.2,1) both; }
+.page.turn-next { animation: turn-next .3s cubic-bezier(.2,.8,.2,1) both; }
+.page.turn-prev { animation: turn-prev .3s cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) { .page.enter, .page.turn-next, .page.turn-prev { animation: none; } }
 .page h1 { margin: 0; font-size: 1.6em; line-height: 1.15; }
 .page p { margin: 0; line-height: 1.4; }
 .page .muted, .page .caption { color: var(--muted); }
@@ -159,7 +166,10 @@ th { color: var(--muted); font-weight: 600; }
 .transport { display: flex; gap: 16px; align-items: center; }
 .page button.flat { border: 0; background: transparent; padding: 10px; font-size: 1.4em; }
 .player img, .player .cover { width: min(42cqmin, 300px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; background: var(--card); display: grid; place-items: center; font-size: 3em; }
-.player { gap: 14px; }
+.player { gap: 14px; position: relative; isolation: isolate; }
+.player .backdrop { position: absolute; inset: -60px; z-index: -1; background-size: cover; background-position: center; filter: blur(56px) saturate(1.25) brightness(.3); }
+.player:has(.backdrop) .queue li { background: rgba(10, 14, 20, .55); backdrop-filter: blur(6px); }
+.player:has(.backdrop) .queue li.current { background: rgba(10, 14, 20, .75); }
 .page.map:has(.map-view) { padding: 0; gap: 0; justify-content: stretch; }
 .map-view { position: relative; flex: 1; align-self: stretch; width: 100%; min-height: 50%; overflow: hidden; background: #aad3df; }
 .map-view .tiles { position: absolute; left: 50%; top: 50%; }

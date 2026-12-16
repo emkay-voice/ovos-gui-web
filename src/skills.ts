@@ -199,8 +199,12 @@ const nowPlaying: Template = (d, ctx) => {
       ),
     );
 
+  // the cover, big and blurred, behind it all
+  const backdrop = cover && h('div', { class: 'backdrop', 'aria-hidden': 'true' });
+  if (backdrop) backdrop.style.backgroundImage = `url("${cover.replace(/"/g, '%22')}")`;
   return page(
     'player',
+    backdrop,
     h(
       'div',
       { class: 'now' },

@@ -271,6 +271,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     if (to >= 0 && to < ns.entry.count) turn(ns.skillId, to);
   });
 
+  let shownPage = { id: '', skill: '', index: 0 };
   const refresh = () => {
     const hadFirst = page.firstElementChild;
     const ns = state.current;
@@ -295,6 +296,13 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       if (asPage && !el) fault(`${ns.template}: not a template this display renders; declined`);
       if (el) speech.close();
       if (el && ns.entry && ns.entry.count > 1) el.append(pager(ns.skillId, ns.entry.index, ns.entry.count));
+      // a new page comes in softly; a page turned slides in from its side; new data on the same page just shows
+      const pageId = ns && el ? `${ns.skillId}|${ns.template}` : '';
+      const index = ns?.entry?.index ?? 0;
+      const turned = el && ns && hadFirst && ns.skillId === shownPage.skill && (ns.entry?.count ?? 1) > 1 && index !== shownPage.index;
+      if (turned) el.classList.add(index > shownPage.index ? 'turn-next' : 'turn-prev');
+      else if (el && pageId && pageId !== shownPage.id) el.classList.add('enter');
+      shownPage = { id: pageId, skill: ns?.skillId ?? '', index };
       const next = el ? [el] : speech.open ? [speech.el] : [];
       // the last page fades out where it was, while the face grows back
       if (!next.length && page.childElementCount && !page.querySelector('iframe') && moves()) leave();
