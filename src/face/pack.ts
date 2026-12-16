@@ -98,6 +98,8 @@ export interface FaceFrame {
   frown?: number;
   /** A face from the expressions sheet (laughing, proud …), drawn by expressive eyes; null or left out otherwise. */
   sheet?: string | null;
+  /** Fast asleep: the eyes closed (lid 1) and, where the mouth is, a slow Zzz. */
+  asleep?: boolean;
 }
 
 export interface EyeStyle {
@@ -213,7 +215,25 @@ export function paintFace(ctx: CanvasRenderingContext2D, face: Face, f: FaceFram
   const layout = f.compact ? face.layout.compact : face.layout.full;
   if (face.backdrop && !f.compact) face.backdrop.style.paint(ctx, f, face.backdrop.options, face.baseUrl);
   face.eyes.style.paint(ctx, layout.eyes, f, face.eyes.options);
-  face.mouth.style.paint(ctx, layout.mouth, f, face.mouth.options);
+  if (f.asleep) paintZzz(ctx, layout.mouth, f);
+  else face.mouth.style.paint(ctx, layout.mouth, f, face.mouth.options);
+}
+
+/** Three Z's rising from where the mouth is, small to big, fading in and out on a slow cycle (asleep). */
+export function paintZzz(ctx: CanvasRenderingContext2D, mouth: MouthSlot, f: FaceFrame): void {
+  const size = mouth.w * 0.16;
+  ctx.save();
+  ctx.fillStyle = f.palette.mouth;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < 3; i++) {
+    const t = (f.elapsed / 3.6 + i / 3) % 1; // each Z rises and fades over 3.6 s, a third apart
+    const s = size * (0.7 + 0.5 * t);
+    ctx.globalAlpha = Math.sin(Math.PI * t);
+    ctx.font = `700 ${s}px system-ui, sans-serif`;
+    ctx.fillText('Z', mouth.x - mouth.w * 0.12 + mouth.w * 0.32 * t, mouth.y + size * 0.4 - size * 2.2 * t);
+  }
+  ctx.restore();
 }
 
 export const faceMoves = (face: Face, mode: Mode) => Boolean(face.eyes.style.moves?.(mode) || face.mouth.style.moves?.(mode));

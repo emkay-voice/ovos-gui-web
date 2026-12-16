@@ -163,7 +163,9 @@ Not done: video, a real map, several pages per namespace (`focus` only keeps a n
 face styles as packs. The resting homescreen with ambient chips is left out on purpose: a screensaver skill does that, and the face itself
 lives while it waits – after a while it glances about now and then, blinks twice, and the longer nothing happens the more
 it yawns and gets tired eyes (`FaceView.idleLife`, on by default; `yawning` and `tired` are expressions a skill can ask
-for too).
+for too). When the room is dark (`ovos.face.dark` {dark: true} on the bus, from a light sensor or the host's idea of
+night; {dark: false} undoes it) a resting face falls fast asleep: eyes shut and a slow Zzz where the mouth is, until it
+is spoken to. OVOS' own sleep (`recognizer_loop:sleep`, naptime) looks the same.
 
 ## Run it
 

@@ -169,3 +169,20 @@ describe('the idle life', () => {
     expect(c.targetLid).toBeGreaterThan(0.5);
   });
 });
+
+describe('asleep in the dark', () => {
+  it('shuts its eyes when dark and resting, and wakes when spoken to', () => {
+    let t = 0;
+    const c = new FaceController(() => t);
+    c.dark = true;
+    expect(c.asleep).toBe(true);
+    expect(c.targetLid).toBe(1);
+    expect(c.idle(0.1)).toBeNull();
+    c.setMode('listening');
+    expect(c.asleep).toBe(false);
+    expect(c.targetLid).toBe(0);
+    c.setMode('rest');
+    c.dark = false;
+    expect(c.asleep).toBe(false);
+  });
+});

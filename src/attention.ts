@@ -66,6 +66,10 @@ export class Attention {
       case 'visemes':
         if (this.shown) this.face.playVisemes(Array.isArray(data.visemes) ? data.visemes : null);
         break;
+      case 'dark':
+        this.face.dark = data.dark !== false;
+        this.onChange();
+        break;
       case 'sleep':
       case 'awoken':
         this.face.sleeping = role === 'sleep';
