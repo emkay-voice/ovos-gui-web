@@ -13,6 +13,13 @@ const BUNDLED: Record<string, Bundled> = {
   visage: { manifest: visage as unknown as Manifest },
   emkay: { manifest: emkay as unknown as Manifest },
   mark1: { load: () => import('../../packs/mark1/index') },
+  // visage's other faces (packs/visage-styles): one module, loaded when one of them is chosen
+  ...Object.fromEntries(
+    ['scanner', 'robot', 'retro', 'hybrid', 'camera', 'pod', 'led', 'orbit', 'buddy'].map((n) => [
+      n,
+      { load: () => import('../../packs/visage-styles/index').then((m) => ({ default: m.PRESETS[n] })) },
+    ]),
+  ),
 };
 
 export const bundledFaces = Object.keys(BUNDLED);

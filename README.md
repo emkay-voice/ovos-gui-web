@@ -29,6 +29,7 @@ colours. [docs/FACE_PACKS.md](https://github.com/emkay-voice/ovos-gui-web/blob/m
 | `visage` | data | visage's face: lens eyes and the outline mouth. |
 | `emkay` | data | The Emkay app icon: visage's parts placed as on the icon, a deeper smile and a rounded-square badge. |
 | `mark1` | code | The Mycroft Mark 1: the faceplate, 12-LED rings and the 32 × 8 matrix mouth with the firmware's bitmaps. Loaded only when chosen. |
+| `scanner` `robot` `retro` `hybrid` `camera` `pod` `led` `orbit` `buddy` | code | visage's other presets, from its eye and mouth styles (packs/visage-styles). Loaded only when chosen. |
 
 ![The three packs at rest, listening, speaking and as the badge over a page](https://raw.githubusercontent.com/emkay-voice/ovos-gui-web/main/docs/packs.png)
 
@@ -167,7 +168,12 @@ send `gui.player.media.service.play` / pause / resume / stop, and a <video> on O
 track and answers with `…sync.status`, `…current.media.status` and `…get.meta` (the legacy bridge passes just these
 between the screen and the core bus). `PlaylistView`, the page beside it, is the queue.
 
-Not done: a real map, and visage's other face styles as packs. The resting homescreen with ambient chips is left out on purpose: a screensaver skill does that, and the face itself
+visage's other faces are bundled too, as one code pack loaded when one is chosen (packs/visage-styles): scanner, robot,
+retro, hybrid, camera, pod, led, orbit and buddy, with visage's eye styles (block, visor, aperture, mono, oval, pixel,
+dot) and mouths (solid, waveform, bars, grille, orb, none) for other packs to use. They follow the face's look and lid,
+so they glance, get tired and sleep too.
+
+Not done: a real map. The resting homescreen with ambient chips is left out on purpose: a screensaver skill does that, and the face itself
 lives while it waits – after a while it glances about now and then, blinks twice, and the longer nothing happens the more
 it yawns and gets tired eyes (`FaceView.idleLife`, on by default; `yawning` and `tired` are expressions a skill can ask
 for too). When the room is dark (`ovos.face.dark` {dark: true} on the bus, from a light sensor or the host's idea of
@@ -189,7 +195,7 @@ Settings come from the address:
 |---|---|
 | `?bus=ws://host:18182/gui1` | A GUI-1 adapter, such as [ovos-gui-plugin-visage](https://github.com/OscillateLabsLLC/ovos-gui-plugin-visage). Without it the demo plays. |
 | `&core=ws://host:8181/core` | The core bus for tap to talk. The default is the bus host on port 8181. |
-| `&face=emkay` | A bundled face (`visage`, `emkay`, `mark1`) or the address of a face pack. |
+| `&face=emkay` | A bundled face (`visage`, `emkay`, `mark1`, `robot` …) or the address of a face pack. |
 | `&session=default` | The GUI-1 session this display shows. |
 | `&captions=0` | Hide the spoken-line captions. |
 

@@ -6,8 +6,8 @@ import visage from '../packs/visage/pack.json';
 const base = () => JSON.parse(JSON.stringify(visage)) as Manifest;
 
 describe('face packs', () => {
-  it('bundles visage, emkay and mark1', () => {
-    expect(bundledFaces).toEqual(['visage', 'emkay', 'mark1']);
+  it('bundles visage, emkay and mark1, and visage\'s other faces', () => {
+    expect(bundledFaces).toEqual(['visage', 'emkay', 'mark1', 'scanner', 'robot', 'retro', 'hybrid', 'camera', 'pod', 'led', 'orbit', 'buddy']);
     expect(bundledFace('visage')?.badge).toEqual({ shape: 'circle', centre: [240, 310], radius: 363, corner: 363 });
     expect(bundledFace('mark1')).toBeNull(); // a code pack loads on demand
   });
@@ -41,5 +41,13 @@ describe('face packs', () => {
     await expect(loadFace('https://faces.example/evil.js')).rejects.toThrow(/not trusted/);
     await expect(loadFace('ftp://faces.example/x.json')).rejects.toThrow(/http/);
     await expect(loadFace('unknown-face')).rejects.toThrow(PackError);
+  });
+  it('loads each of visage\'s other faces with its styles', async () => {
+    for (const name of ['scanner', 'robot', 'retro', 'hybrid', 'camera', 'pod', 'led', 'orbit', 'buddy']) {
+      const face = await loadFace(name);
+      expect(face.manifest.name).toBe(name);
+      expect(face.eyes.style.paint).toBeTypeOf('function');
+      expect(face.mouth.style.paint).toBeTypeOf('function');
+    }
   });
 });
