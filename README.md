@@ -1,7 +1,8 @@
 # <img src='https://raw.githubusercontent.com/emkay-voice/ovos-gui-web/main/icon.png' card_color='#000000' width='50' height='50' style='vertical-align:bottom'/> ovos-gui-web
 
-> **Alpha** – it works, and Emkay can use it (Emkay Dev → *Try the new screen*), but it may still change.
-> Versions are `0.2.0a1`, `0.2.0a2` … until it is Emkay's screen; then `0.2.0`.
+> **Alpha** – it is [Emkay](https://emkay.ai)'s screen, and it may still change.
+> Versions are `0.2.0a1`, `0.2.0a2` … until it settles; then `0.2.0`.
+> How it looks and how a skill uses it, told from the start: [the manual's chapter on the screen](https://emkay.ai/manual/04-the-screen.html).
 
 Emkay's screen, written for the web: the face, and what skills show, in a few kilobytes. Made for [Emkay](https://emkay.ai), works on any OpenVoiceOS.
 
@@ -129,16 +130,26 @@ The raw results are in `docs/measure-*.json`.
   draws them from the same session data, as visage does: the clock and date of `ovos-skill-date-time`, the weather
   pages of `ovos-skill-weather`, timers, alarms and lists of `ovos-skill-alerts` (with their cancel and snooze buttons), and OCP's player, search results and home.
   `registerSkillPage('<skill_id>/<page>', …)` adds one. Any other page shows what it can read (an image, or a title
-  and a text); with nothing to read it is declined and the face stays. Skills bringing their own pages is planned.
+  and a text); with nothing to read it is declined and the face stays. A skill can bring its own page, as data
+  (next point).
 - **Pages as data** (`src/pages.ts`, issue #4). `ovos-page/1`: a page is a small JSON tree of blocks bound to the
   skill's data with `{{key}}`, so it runs no code. A skill ships `gui/web/<Page>.json` (the host hands it over with
   `pageSource`), or sends it in its data as `SYSTEM_page`. A skill's own page comes before the ones this client
   brings. [docs/PAGES.md](https://github.com/emkay-voice/ovos-gui-web/blob/main/docs/PAGES.md) describes it.
-- **Show what is said** (`src/speech.ts`). When no skill shows a page and the answer is long, the spoken text becomes a
-  page. A line appears when its audio starts and its words come in over its visemes, never ahead of the speech, so a
-  joke's punchline shows as it is said. A line right after another continues the page; it goes 8 s after the last
-  line, or at once on a new question or a skill's own page. `speech: 'off' | 'long' | 'always'` (default `long`), or
-  `setSpeech()`.
+- **Speech bubbles** (`src/speech.ts`). When no skill shows a page, what is said is written in a speech bubble from
+  the face – its tail at the badge in the corner on a narrow screen, at the face beside it on a wide one. A line
+  appears when its audio starts and its words come in over its visemes, never ahead of the speech, so a joke's
+  punchline shows as it is said; a few words (an answer, a punchline) are written big. A line right after another
+  continues the bubble; it goes 8 s after the last line, or at once on a new question, stop or a skill's own page.
+  `speech: 'off' | 'long' | 'always'` (default `long`: only long answers; Emkay uses `always`), or `setSpeech()`.
+- **Questions in the bubble.** `SYSTEM_confirm` and `SYSTEM_select` put the question and its answers as buttons in
+  the face's speech bubble. A spoken question (`speak` with `expect_response`: `get_response`, `ask_yesno`) while a
+  skill's page is on the screen comes in a bubble over the page, so it is plain that an answer is awaited; the page
+  stays the skill's own (a teacher's picture, say), and a question the page already has word for word is not shown
+  twice. It goes with the answer, stop, another line, another page or a tap.
+- **Pages that change often** (jamband's chords, each bar) are drawn in place – no fade in each time, at most every
+  50 ms, the scroll kept – and while a finger is on the page new data waits, so the button under it is not swapped
+  and the tap becomes a click.
 - **Screensavers** fill the screen with no face over them: a page whose data has `"fullscreen": true`, and
   `ovos-skill-hygge` and `ovos-skill-photo-frame` until they say it themselves. A touch shows the face for a moment, to
   talk; a page in a frame of its own asks with `parent.postMessage({type: "mycroft.mic.listen"})`, as hygge does. A host can turn it off (`mount(…, { fullscreen: false })` or `setFullscreen(false)`): then the face stays as the
@@ -163,10 +174,13 @@ it is let go, and the page waits while it is dragged), previous / play-pause / n
 A namespace with several pages (`index`, `page_count`) gets a pager: dots to tap, arrows, and a swipe turn the pages,
 sent as `focus` (the legacy bridge shows the page at once, as mycroft-gui turns its own pages).
 
-The screen is also OVOS' media player, as mycroft-gui is: ovos-media's GUI backends (ovos-media-plugin-qt5, for video)
-send `gui.player.media.service.play` / pause / resume / stop, and a <video> on OCP's `OVOSVideoPlayer` page plays the
+The screen is also OVOS' media player, as mycroft-gui is: a GUI video backend of ovos-media (Emkay's is
+`ovos-media-video-plugin-screen` in [ovos-audio-plugin-browser](https://github.com/emkay-voice/ovos-audio-plugin-browser))
+sends `gui.player.media.service.play` / pause / resume / stop, and a <video> on OCP's `OVOSVideoPlayer` page plays the
 track and answers with `…sync.status`, `…current.media.status` and `…get.meta` (the legacy bridge passes just these
-between the screen and the core bus). `PlaylistView`, the page beside it, is the queue.
+between the screen and the core bus). The video page looks like the music player – the video where the cover is,
+the same title, seek bar and buttons, and full screen; a redraw never pauses it. `PlaylistView`, the page beside it,
+is the queue.
 
 visage's other faces are bundled too, as one code pack loaded when one is chosen (packs/visage-styles): scanner, robot,
 retro, hybrid, camera, pod, led, orbit and buddy, with visage's eye styles (block, visor, aperture, mono, oval, pixel,
