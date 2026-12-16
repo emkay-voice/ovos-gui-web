@@ -1,0 +1,21 @@
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox','--autoplay-policy=no-user-gesture-required'] });
+const p = await b.newPage(); await p.setViewport({ width: 412, height: 860 });
+const logs = []; p.on('console', m => { const t = m.text(); if (/karaoke|midi|sing|clip|Traceback|Error|error/i.test(t)) logs.push(t.slice(0, 300)); });
+await p.goto('https://app.emkay.ai/pr/369/' + (process.argv[2] || ''));
+await p.waitForFunction(() => { const s = document.getElementById('start'); return s && !s.hidden; }, { timeout: 300000 });
+await p.click('#start');
+await p.waitForFunction(() => document.querySelector('#gui-web .link')?.classList.contains('up'), { timeout: 120000 });
+await new Promise(r => setTimeout(r, 8000));
+await p.evaluate(() => { window.__log = []; window.emkayScreen.subscribe('core', (raw) => { const m = JSON.parse(raw); if (/karaoke|speak|utterance|intent|fallback|unmatched|failure|unknown|face/.test(m.type)) window.__log.push(((performance.now()/1000)|0) + ' ' + m.type + ' ' + JSON.stringify(m.data).slice(0, 110)); }); });
+const say = (u, lang) => p.evaluate((u, lang) => { window.emkayScreen.call("core_send", { raw: JSON.stringify({ type: "recognizer_loop:utterance", data: { utterances: [u], lang }, context: {} }) }); }, u, lang);
+await say("flimflam blubber knasterhat", "en-US");
+await new Promise(r => setTimeout(r, 12000));
+
+await new Promise(r => setTimeout(r, 15000));
+const l = await p.evaluate(() => window.__log);
+const pcm = l.filter(x => x.includes('midi.pcm')).length;
+console.log(l.filter(x => !x.includes('midi.pcm')).slice(0, 60).join('\n'));
+console.log('pcm messages', pcm);
+console.log(logs.slice(-25).join('\n'));
+await b.close();

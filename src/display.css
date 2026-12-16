@@ -15,6 +15,7 @@
   /* sizes and the wide layout follow the display, not the window: beside a terminal or an editor it is narrow */
   container-type: size;
 }
+@keyframes bubble-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 .gui1-display {
 
 .face {
@@ -77,9 +78,25 @@
 .forecast li { align-items: center; }
 .speech { justify-content: flex-end; gap: .6em; font-size: clamp(20px, 3.4cqmin, 32px); }
 /* Narrow: the last line stays clear of the face's badge in the corner. */
-&.content .speech { padding-bottom: calc(var(--pad) + var(--gui1-inset-bottom, 0px) + clamp(64px, 16cqmin, 128px) + 8px); }
+&.content .speech { padding-bottom: calc(var(--pad) + var(--gui1-inset-bottom, 0px) + clamp(64px, 16cqmin, 128px) + 24px); }
 @container (min-aspect-ratio: 4/3) and (min-width: 720px) { &.content .speech { padding-bottom: calc(var(--pad) + var(--gui1-inset-bottom, 0px)); } }
 .speech .line { color: var(--muted); line-height: 1.35; }
+/* The words in a speech bubble from the face: its tail points at the badge in the corner (narrow) or at the
+   face on the left (wide). A few words (a punchline, an answer) are written big. */
+.speech .bubble { position: relative; align-self: stretch; font-size: clamp(19px, 4.6cqmin, 30px); background: var(--card); border-radius: 22px;
+  padding: .7em .9em; display: flex; flex-direction: column; gap: .45em; box-shadow: 0 0 0 1px var(--line);
+  animation: bubble-in .22s ease-out; }
+.speech .bubble::after { content: ''; position: absolute; right: 34px; bottom: -14px; width: 26px; height: 26px;
+  background: var(--card); box-shadow: 1px 1px 0 0 var(--line); transform: rotate(45deg); border-radius: 0 0 6px 0; }
+.speech .bubble.short { align-self: center; text-align: center; font-size: clamp(30px, 8.5cqmin, 72px); font-weight: 600;
+  padding: .6em .9em; margin-bottom: auto; margin-top: auto; }
+.speech .bubble .line:last-child { color: var(--ink); }
+@container (min-aspect-ratio: 4/3) and (min-width: 720px) {
+  .speech .bubble { margin: auto 0; }
+  .speech .bubble::after { right: auto; left: -13px; bottom: auto; top: 50%; margin-top: -13px;
+    box-shadow: -1px 1px 0 0 var(--line); border-radius: 0 0 0 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .speech .bubble { animation: none; } }
 .speech .line.now { color: var(--ink); }
 .link { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); opacity: .7; }
 .link.up { background: var(--ok); opacity: .35; }

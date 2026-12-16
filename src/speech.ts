@@ -23,8 +23,13 @@ interface Line {
   shown: number;
 }
 
+/** At most this many characters on the page are written big. */
+const SHORT_CHARS = 70;
+
 export class SpeechPage {
   readonly el = h('section', { class: 'page speech', 'aria-live': 'polite' });
+  /** The words sit in a speech bubble from the face; a few words are written big. */
+  private readonly bubble = h('div', { class: 'bubble' });
   /** Lines said but whose audio has not started yet. */
   private queue: string[] = [];
   private current: Line | null = null;
@@ -59,15 +64,17 @@ export class SpeechPage {
     clearTimeout(this.linger);
     if (!this.open) {
       this.open = true;
-      this.el.replaceChildren();
+      this.bubble.replaceChildren();
+      this.el.replaceChildren(this.bubble);
       this.lines = 0;
       this.changed();
     }
     this.finishCurrent();
     const el = h('p', { class: 'line now' });
-    this.el.append(el);
+    this.bubble.append(el);
     this.lines++;
     this.current = { text, words: text.split(/\s+/), el, shown: 0 };
+    this.size();
     this.startedAt = this.now();
     this.duration = (this.current.words.length / WORDS_PER_SECOND) * 1000;
     clearInterval(this.timer);
@@ -114,6 +121,13 @@ export class SpeechPage {
       this.el.scrollTop = this.el.scrollHeight;
     }
     if (k >= 1) this.finishCurrent();
+  }
+
+  /** Short (a punchline, an answer): big. Long: reading size. */
+  private size(): void {
+    const done = [...this.bubble.children].filter((l) => !l.classList.contains('now')).map((l) => l.textContent ?? '');
+    const chars = done.join(' ').length + (this.current?.text.length ?? 0);
+    this.bubble.classList.toggle('short', chars <= SHORT_CHARS);
   }
 
   private finishCurrent(): void {

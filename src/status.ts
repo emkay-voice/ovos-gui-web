@@ -28,6 +28,9 @@ const SPEC: Record<string, Role> = {
   'ovos.intent.handler.error': 'failed',
   // nothing could answer: thinking ends, and the face is sad for a moment
   'ovos.intent.unmatched': 'unmatched',
+  // …or OVOS' "I don't understand" skill took it (as on most devices, Emkay too)
+  'ovos.skills.fallback.ovos-skill-fallback-unknown.openvoiceos.start': 'unmatched',
+  'ovos.skills.fallback.skill-ovos-fallback-unknown.openvoiceos.start': 'unmatched',
   'ovos.utterance.handled': 'thinkEnd',
   'ovos.utterance.speak': 'thinkEnd',
   'ovos.audio.output.started': 'speakStart',
