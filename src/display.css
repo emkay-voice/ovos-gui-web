@@ -232,6 +232,11 @@ li.tap:not(.on) { opacity: .55; }
 li.tap.on { box-shadow: inset 0 0 0 3px var(--accent); opacity: 1; }
 li.tap:active { transform: scale(.97); }
 
-/* a question asked on the screen (SYSTEM_confirm, SYSTEM_select): the question in the face's speech bubble, the answers under it */
-.gui1-display .page.confirm .bubble, .gui1-display .page.select .bubble { align-self: stretch; margin-bottom: 18px; }
+/* a question asked on the screen (SYSTEM_confirm, SYSTEM_select): the question and its answers in the face's speech bubble */
+.gui1-display .bubble.ask { align-self: stretch; text-align: center; margin-top: auto; margin-bottom: calc(clamp(64px, 16cqmin, 128px) + 6px); }
+@container (min-width: 720px) and (min-aspect-ratio: 4/3) { .gui1-display .bubble.ask { margin-bottom: auto; } }
+.gui1-display .bubble.ask .answers.column { max-height: 46cqh; overflow-y: auto; padding: 2px; }
+.gui1-display .bubble.ask .q.short { font-size: clamp(30px, 8.5cqmin, 72px); font-weight: 600; line-height: 1.15; }
+.gui1-display .bubble.ask .answers { margin-top: 18px; justify-content: center; font-size: 18px; }
+.gui1-display .bubble.ask .answers button { background: var(--bg, #0d1117); }
 .gui1-display .bubble h1 { font-size: inherit; font-weight: inherit; margin: 0; line-height: inherit; }

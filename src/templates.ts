@@ -125,9 +125,9 @@ function mapView(lat: number, lon: number, zoom0: number): HTMLElement {
   );
 }
 
-/** A question on the screen, in the face's speech bubble as what it says is: short ones written big. */
-const asked = (question: string) =>
-  question ? h('div', { class: question.length <= 70 ? 'bubble short' : 'bubble' }, h('h1', { class: 'line' }, question)) : false;
+/** A question on the screen in the face's speech bubble, as what it says is (a short one written big), the answers in it. */
+const asked = (question: string, answers: HTMLElement) =>
+  h('div', { class: 'bubble ask' }, question && h('h1', { class: question.length <= 70 ? 'q short' : 'q' }, question), answers);
 
 export const page = (kind: string, ...children: Child[]) => h('section', { class: `page ${kind}` }, ...children);
 
@@ -293,32 +293,36 @@ export const TEMPLATES: Record<string, Template> = {
   SYSTEM_confirm: (d, ctx) =>
     page(
       'confirm',
-      asked(text(d, 'question', ctx, true) ?? ''),
-      h(
-        'div',
-        { class: 'answers' },
-        h('button', { onclick: () => ctx.send('confirm', { answer: true }) }, text(d, 'yes_label', ctx) ?? 'Yes'),
-        h('button', { onclick: () => ctx.send('confirm', { answer: false }) }, text(d, 'no_label', ctx) ?? 'No'),
+      asked(
+        text(d, 'question', ctx, true) ?? '',
+        h(
+          'div',
+          { class: 'answers' },
+          h('button', { onclick: () => ctx.send('confirm', { answer: true }) }, text(d, 'yes_label', ctx) ?? 'Yes'),
+          h('button', { onclick: () => ctx.send('confirm', { answer: false }) }, text(d, 'no_label', ctx) ?? 'No'),
+        ),
       ),
     ),
 
   SYSTEM_select: (d, ctx) =>
     page(
       'select',
-      asked(text(d, 'prompt', ctx, true) ?? ''),
-      h(
-        'div',
-        { class: 'answers column' },
-        ...list(d, 'items', ctx)
-          .filter((item) => {
-            const ok = typeof item.label === 'string' && (typeof item.value === 'string' || typeof item.value === 'number');
-            if (!ok) ctx.fault('a select item needs a label and a string or number value');
-            return ok;
-          })
-          .map((item) => {
-            const src = imageSrc(item.image, ctx);
-            return h('button', { onclick: () => ctx.send('select', { value: item.value as string }) }, src && h('img', { src, alt: '' }), String(item.label));
-          }),
+      asked(
+        text(d, 'prompt', ctx, true) ?? '',
+        h(
+          'div',
+          { class: 'answers column' },
+          ...list(d, 'items', ctx)
+            .filter((item) => {
+              const ok = typeof item.label === 'string' && (typeof item.value === 'string' || typeof item.value === 'number');
+              if (!ok) ctx.fault('a select item needs a label and a string or number value');
+              return ok;
+            })
+            .map((item) => {
+              const src = imageSrc(item.image, ctx);
+              return h('button', { onclick: () => ctx.send('select', { value: item.value as string }) }, src && h('img', { src, alt: '' }), String(item.label));
+            }),
+        ),
       ),
     ),
 
