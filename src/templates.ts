@@ -125,6 +125,10 @@ function mapView(lat: number, lon: number, zoom0: number): HTMLElement {
   );
 }
 
+/** A question on the screen, in the face's speech bubble as what it says is: short ones written big. */
+const asked = (question: string) =>
+  question ? h('div', { class: question.length <= 70 ? 'bubble short' : 'bubble' }, h('h1', { class: 'line' }, question)) : false;
+
 export const page = (kind: string, ...children: Child[]) => h('section', { class: `page ${kind}` }, ...children);
 
 const formatClock = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -289,7 +293,7 @@ export const TEMPLATES: Record<string, Template> = {
   SYSTEM_confirm: (d, ctx) =>
     page(
       'confirm',
-      h('h1', {}, text(d, 'question', ctx, true) ?? ''),
+      asked(text(d, 'question', ctx, true) ?? ''),
       h(
         'div',
         { class: 'answers' },
@@ -301,7 +305,7 @@ export const TEMPLATES: Record<string, Template> = {
   SYSTEM_select: (d, ctx) =>
     page(
       'select',
-      h('h1', {}, text(d, 'prompt', ctx, true) ?? ''),
+      asked(text(d, 'prompt', ctx, true) ?? ''),
       h(
         'div',
         { class: 'answers column' },
