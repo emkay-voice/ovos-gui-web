@@ -143,6 +143,9 @@ export const api: PackApi = {
   visemes: { CX, CY, tracePath },
 };
 
+/** The style names registered so far (the core's, and any code pack's). */
+export const styleNames = () => ({ eyes: [...eyeStyles.keys()], mouth: [...mouthStyles.keys()] });
+
 const ref = (part: string | PartRef): PartRef => (typeof part === 'string' ? { style: part } : part);
 
 /** A manifest checked and joined with its styles, ready to paint. */

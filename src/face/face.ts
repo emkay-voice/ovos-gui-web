@@ -45,7 +45,7 @@ interface Pose {
 }
 
 /** The poses the face draws itself (expressive eyes; other packs keep their eyes still). */
-const POSES: Record<string, Pose> = {
+export const POSES: Record<string, Pose> = {
   'look-left': { look: [-0.4, 0] },
   'look-right': { look: [0.4, 0] },
   'look-up': { look: [0, -0.4] },

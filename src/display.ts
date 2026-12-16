@@ -4,7 +4,7 @@
  */
 import { Attention } from './attention';
 import { FaceController, FaceView } from './face/face';
-import { bundledFace, loadFace } from './face/packs';
+import { bundledFace } from './face/packs';
 import { SpeechPage, type SpeechMode } from './speech';
 import { Shell } from './shell';
 import { checkPage, pageTemplate } from './pages';
@@ -15,6 +15,7 @@ import { Frame, Json, focusFrame, interactionFrame } from './gui1/frames';
 import { GuiState } from './state';
 import { FACE_TEMPLATES, h, page as pageOf, render } from './templates';
 import { MediaService } from './media';
+import { FaceSpec, available, buildFace, mergeSpec } from './face/spec';
 
 export interface DisplayOptions {
   transport: () => Transport;
@@ -34,6 +35,15 @@ export interface DisplayOptions {
   speech?: SpeechMode;
   /** 'cut' draws still frames on a slow device, as reduced motion does: no tweening, no blinking (default 'full'). */
   motion?: 'full' | 'cut';
+  /**
+   * The face changed over the bus (`ovos.face.set`, or `visage.face.set`): the spec to keep for the next start, as the
+   * host keeps a face chosen in its own menu. Start with it again by passing `faceSpec`.
+   */
+  onFaceChange?: (spec: FaceSpec) => void;
+  /** A face spec to start with (one `onFaceChange` gave); it wins over `face`. */
+  faceSpec?: FaceSpec;
+  /** `ovos.face.picker` asked for the host's face picker. */
+  onFacePicker?: () => void;
   /** A swipe sideways over a page: back (a host sends `mycroft.gui.screen.close`, as visage does). */
   onBack?: () => void;
   /** Called on a tap on the face: ask OVOS to listen (a core bus `mycroft.mic.listen`). */
@@ -50,6 +60,10 @@ export interface Display {
   face: FaceController;
   /** Switches to a face by name or address; rejects with the reason when the pack cannot be used. */
   setFace(ref: string): Promise<void>;
+  /** Switches to a face spec: a preset with other eyes, mouth or colours (face/spec.ts). */
+  setFaceSpec(spec: FaceSpec): Promise<void>;
+  /** The face shown now, as a spec. */
+  readonly faceSpec: FaceSpec;
   /** Whether screensavers fill the screen with no face over them. */
   setFullscreen(on: boolean): void;
   /** When to show what is said. */
@@ -123,13 +137,17 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   const wanted = options.face ?? 'emkay';
   const view = new FaceView(canvas, controller, bundledFace(wanted) ?? bundledFace('visage')!);
   view.forceStill = options.motion === 'cut';
-  const setFace = async (ref: string) => {
-    view.face = await loadFace(ref, { trustedOrigins: options.trustedOrigins });
-    display.dataset.face = view.face.manifest.name;
+  let spec: FaceSpec = options.faceSpec ?? { preset: wanted };
+  const setFaceSpec = async (next: FaceSpec) => {
+    view.face = await buildFace(next, { trustedOrigins: options.trustedOrigins });
+    spec = next;
+    display.dataset.face = next.preset;
+    display.dataset.custom = String(view.face.manifest.name === 'custom');
     view.sync();
     view.draw();
   };
-  if (!bundledFace(wanted)) setFace(wanted).catch((err) => fault(`face ${wanted}: ${err.message}`));
+  const setFace = (ref: string) => setFaceSpec({ preset: ref });
+  if (options.faceSpec || !bundledFace(wanted)) setFaceSpec(spec).catch((err) => fault(`face ${spec.preset}: ${err.message}`));
   display.dataset.face = view.face.manifest.name;
   const state = new GuiState();
   // Wide screens show the page beside a full face; narrow ones show the face as a badge over the page.
@@ -196,6 +214,35 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     ),
   );
   for (const ev of ['play', 'pause'] as const) media.el.addEventListener(ev, () => media.changed());
+
+  // the face over the bus (face/spec.ts): set, get and the picker, under OVOS' names and visage's
+  const faceState = () => ({ ...spec, preset: spec.preset, available: available() });
+  const announce = (asked?: string) => {
+    const state = faceState();
+    for (const ns of ['ovos', 'visage']) send({ type: 'bus', msg_type: `${ns}.face.state`, data: state });
+    if (asked) send({ type: 'bus', msg_type: `${asked}.response`, data: state });
+  };
+  const faceBus = (topic: string, data: Json): boolean => {
+    const m = /^(ovos|visage)\.face\.(set|get|picker)$/.exec(topic);
+    if (!m) return false;
+    if (m[2] === 'picker') options.onFacePicker ? options.onFacePicker() : fault('face picker: this display has none');
+    else if (m[2] === 'get') announce(topic);
+    else {
+      const faults: string[] = [];
+      const next = mergeSpec(spec, data, faults);
+      if (faults.length) fault(`${topic}: not used: ${faults.join(', ')}`);
+      setFaceSpec(next)
+        .then(() => {
+          options.onFaceChange?.(next);
+          announce(topic);
+        })
+        .catch((err) => {
+          fault(`${topic}: ${(err as Error).message}`);
+          announce(topic);
+        });
+    }
+    return true;
+  };
 
   const turn = (skillId: string, to: number) => send(focusFrame(skillId, to));
   const pager = (skillId: string, index: number, count: number) =>
@@ -346,6 +393,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     state.apply(frame);
     if (frame.type === 'status') {
       if (media.handle(frame.eventName, frame.data)) return;
+      if (faceBus(frame.eventName, frame.data)) return;
       attention.handle(frame.eventName, frame.data);
       const role = statusRole(frame.eventName);
       if (role === 'thinkEnd' && frame.eventName.endsWith('speak') && typeof frame.data.utterance === 'string') speech.said(frame.data.utterance);
@@ -383,6 +431,10 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     state,
     face: controller,
     setFace,
+    setFaceSpec,
+    get faceSpec() {
+      return spec;
+    },
     shell,
     setMotion: (motion: 'full' | 'cut') => {
       view.forceStill = motion === 'cut';

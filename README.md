@@ -173,6 +173,13 @@ retro, hybrid, camera, pod, led, orbit and buddy, with visage's eye styles (bloc
 dot) and mouths (solid, waveform, bars, grille, orb, none) for other packs to use. They follow the face's look and lid,
 so they glance, get tired and sleep too.
 
+The face can be changed over the bus, as visage's can (face/spec.ts): `ovos.face.set` with any of `preset` (a bundled
+face or a pack's address), `eyes`, `mouth`, `mouthSize` (`regular`, `large`) and `colours` (a colourway – visage,
+ember, mint, rose, ice, mark1 – or `#RRGGBB` tokens); `ovos.face.get` asks; `ovos.face.state` answers both, with the
+names there are for each part and every expression; `ovos.face.picker` asks the host for its picker (`onFacePicker`).
+visage's `visage.face.*` names work too, so a skill made for visage (Emkay Blocks' face blocks) works here. The host
+keeps a changed face with `onFaceChange` and starts with it again as `faceSpec`.
+
 `SYSTEM_map` is a real map: OpenStreetMap's tiles laid out around the place (`latitude`, `longitude`, `zoom`, 13 by
 default), its pin, + and − to zoom, and the tiles' credit. A host sets its own tiles with `setMapTiles(url, credit)`, or
 `setMapTiles(null)` for the place's name and coordinates only (a device kept off the internet, say). The resting homescreen with ambient chips is left out on purpose: a screensaver skill does that, and the face itself

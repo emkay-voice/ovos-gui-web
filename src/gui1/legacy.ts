@@ -21,6 +21,9 @@ export interface Channel {
 }
 
 const ACTIVE = 'mycroft.system.active_skills';
+/** The face over the bus (face/spec.ts): what the screen hears, and what it may say back. */
+const FACE_ASKS = /^(ovos|visage)\.face\.(set|get|picker)$/;
+const FACE_ANSWERS = /^(ovos|visage)\.face\.(state|set\.response|get\.response)$/;
 const FOCUS = 'page_gained_focus';
 
 /** Legacy page names for the gui-1.md 3.4 templates (ovos-bus-client's frames and the legacy QML plugin's files). */
@@ -198,7 +201,7 @@ export class LegacyBridge implements Transport {
       }
     } else if (f.type === 'interaction') {
       this.event(String(f.namespace), String(f.event), (f.data as Json) ?? {});
-    } else if (f.type === 'bus' && String(f.msg_type).startsWith(MEDIA_PREFIX)) {
+    } else if (f.type === 'bus' && (String(f.msg_type).startsWith(MEDIA_PREFIX) || FACE_ANSWERS.test(String(f.msg_type)))) {
       // the screen as the media player (media.ts) answers on the core bus, as mycroft-gui's media service does
       this.core?.send(JSON.stringify({ type: f.msg_type, data: (f.data as Json) ?? {}, context: { source: 'ovos-gui-web' } }));
     } else if (f.type === 'focus') {
@@ -281,7 +284,7 @@ export class LegacyBridge implements Transport {
       return;
     }
     const topic = String(m.type ?? '');
-    if (statusRole(topic) || topic.startsWith('gui.ambient.') || topic.startsWith(MEDIA_PREFIX)) this.emit({ type: 'status', event_name: topic, data: (m.data as Json) ?? {}, session_id: this.session });
+    if (statusRole(topic) || topic.startsWith('gui.ambient.') || topic.startsWith(MEDIA_PREFIX) || FACE_ASKS.test(topic)) this.emit({ type: 'status', event_name: topic, data: (m.data as Json) ?? {}, session_id: this.session });
   }
 }
 
