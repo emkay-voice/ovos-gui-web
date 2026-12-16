@@ -15,7 +15,6 @@
   /* sizes and the wide layout follow the display, not the window: beside a terminal or an editor it is narrow */
   container-type: size;
 }
-@keyframes page-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes turn-next { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
 @keyframes turn-prev { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
 @keyframes bubble-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
@@ -119,10 +118,9 @@
 .page .pager .dot { width: 26px; min-height: 26px; padding: 0; }
 .page .pager .dot::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--line); transition: background .2s, transform .2s; }
 .page .pager .dot.on::after { background: var(--accent); transform: scale(1.25); }
-.page.enter { animation: page-in .32s cubic-bezier(.2,.8,.2,1) both; }
 .page.turn-next { animation: turn-next .3s cubic-bezier(.2,.8,.2,1) both; }
 .page.turn-prev { animation: turn-prev .3s cubic-bezier(.2,.8,.2,1) both; }
-@media (prefers-reduced-motion: reduce) { .page.enter, .page.turn-next, .page.turn-prev { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .page.turn-next, .page.turn-prev { animation: none; } }
 .page h1 { margin: 0; font-size: 1.6em; line-height: 1.15; }
 .page p { margin: 0; line-height: 1.4; }
 .page .muted, .page .caption { color: var(--muted); }

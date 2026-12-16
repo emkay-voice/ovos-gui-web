@@ -301,7 +301,6 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       const index = ns?.entry?.index ?? 0;
       const turned = el && ns && hadFirst && ns.skillId === shownPage.skill && (ns.entry?.count ?? 1) > 1 && index !== shownPage.index;
       if (turned) el.classList.add(index > shownPage.index ? 'turn-next' : 'turn-prev');
-      else if (el && pageId && pageId !== shownPage.id) el.classList.add('enter');
       shownPage = { id: pageId, skill: ns?.skillId ?? '', index };
       const next = el ? [el] : speech.open ? [speech.el] : [];
       // the last page fades out where it was, while the face grows back
@@ -321,7 +320,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     if (content !== hadContent && !full && moves()) move(before, content);
     else if (moving && content === hadContent) view.sync(); // gliding: it becomes the badge when it is there
     else {
-      view.compact = content && !wide.matches;
+      badge(content && !wide.matches);
       view.sync();
       view.draw();
     }
@@ -346,6 +345,11 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
 
   // The face moves between full size and its place beside or over a page (FLIP): it keeps its round shape and
   // glides, and only turns into the badge when it is there. Reduced motion and motion 'cut' jump, as before.
+  /** The face as the badge or full size; the display says which (data-badge), for a host's checks. */
+  const badge = (on: boolean) => {
+    view.compact = on;
+    display.dataset.badge = String(on);
+  };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const moves = () => !view.forceStill && !reduced.matches && typeof talk.animate === 'function';
   let moving: Animation | null = null;
@@ -355,7 +359,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     const size = (r: DOMRect) => Math.min(r.width, r.height);
     const centre = (r: DOMRect) => [r.left + r.width / 2, r.top + r.height / 2];
     if (!from.width || !to.width) {
-      view.compact = toContent && !wide.matches;
+      badge(toContent && !wide.matches);
       view.sync();
       view.draw();
       return;
@@ -368,22 +372,30 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       const held = talk.getBoundingClientRect();
       const [hx, hy] = centre(held);
       const s = size(to) / size(held);
-      moving = talk.animate([{ transform: 'none' }, { transform: `translate(${tx - hx}px, ${ty - hy}px) scale(${s})` }], { duration: 420, easing });
-      moving.onfinish = moving.oncancel = () => {
+      const anim = talk.animate([{ transform: 'none' }, { transform: `translate(${tx - hx}px, ${ty - hy}px) scale(${s})` }], { duration: 420, easing });
+      moving = anim;
+      // a cancel comes later than the grow that cancelled it: only the glide still going decides, and from what is
+      // on the screen now, so a page shown and gone in a moment never leaves the badge drawn full size
+      anim.onfinish = anim.oncancel = () => {
+        if (moving !== anim) return;
         talk.classList.remove('holding');
-        view.compact = !wide.matches;
+        badge(display.classList.contains('content') && !wide.matches);
         view.sync();
         view.draw();
         moving = null;
       };
     } else {
       // growing: the badge's place is where the full face starts from
-      view.compact = false;
+      talk.classList.remove('holding');
+      badge(false);
       view.sync();
       view.draw();
       const s = size(from) / size(to);
-      moving = talk.animate([{ transform: `translate(${fx - tx}px, ${fy - ty}px) scale(${s})` }, { transform: 'none' }], { duration: 420, easing });
-      moving.onfinish = moving.oncancel = () => (moving = null);
+      const anim = talk.animate([{ transform: `translate(${fx - tx}px, ${fy - ty}px) scale(${s})` }, { transform: 'none' }], { duration: 420, easing });
+      moving = anim;
+      anim.onfinish = anim.oncancel = () => {
+        if (moving === anim) moving = null;
+      };
     }
   };
 
