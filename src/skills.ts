@@ -93,31 +93,130 @@ export function parseDelta(v: unknown): number | null {
   return Number(m[1] ?? 0) * 86400 + p[0] * 3600 + p[1] * 60 + p[2];
 }
 
-const ocpSend = (ctx: TemplateContext, event: string) => () => ctx.send(event);
-
 /** A cover that fails to load becomes the plain note, not a broken picture. */
 function withFallback(img: HTMLImageElement): HTMLElement {
   img.addEventListener('error', () => img.replaceWith(h('div', { class: 'cover' }, '♪')), { once: true });
   return img;
 }
 
+/** "3:07" from milliseconds; "1:02:03" past the hour. */
+export function clock(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  const hms = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60];
+  return hms[0] ? `${hms[0]}:${String(hms[1]).padStart(2, '0')}:${String(hms[2]).padStart(2, '0')}` : `${hms[1]}:${String(hms[2]).padStart(2, '0')}`;
+}
+
+/** While a slider on a page is dragged, the page is not drawn anew (display.ts): the drag is not lost. */
+const holdWhileDragged = (input: HTMLInputElement) => {
+  const hold = (on: boolean) => {
+    const pageEl = input.closest('.page') as HTMLElement | null;
+    if (pageEl) pageEl.dataset.hold = on ? '1' : '';
+  };
+  input.addEventListener('pointerdown', () => hold(true));
+  input.addEventListener('pointerup', () => hold(false));
+  input.addEventListener('pointercancel', () => hold(false));
+  input.addEventListener('change', () => hold(false));
+};
+
+/** Line icons in the ink colour (emoji draw in their own colours and sizes). */
+const ICONS: Record<string, string> = {
+  shuffle: '<path d="M3 7h3.5c2 0 3 1 4.2 3l2.6 4c1.2 2 2.2 3 4.2 3H21M3 17h3.5c2 0 3-1 4-2.5M13.5 9.5c1-1.5 2-2.5 4-2.5H21M18 4l3 3-3 3M18 14l3 3-3 3"/>',
+  repeat: '<path d="M4 11V9a2 2 0 0 1 2-2h13M16 4l3 3-3 3M20 13v2a2 2 0 0 1-2 2H5M8 20l-3-3 3-3"/>',
+  quiet: '<path d="M4 9h4l5-4v14l-5-4H4z"/>',
+  loud: '<path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
+};
+const lineIcon = (name: string, badge = '') => {
+  const el = h('span', { class: 'icon', 'aria-hidden': 'true' });
+  el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>${badge ? `<b>${badge}</b>` : ''}`;
+  return el;
+};
+
+/**
+ * OCP's player (OVOSSyncPlayer, as ovos-media's and Emkay's now-playing fill it): the cover, what plays, a seek bar
+ * to drag, previous / play-pause / next, shuffle and repeat, the volume, and the queue to pick from. The buttons send
+ * what OCP's own QML sends, which ovos-media answers: previous, next, pause, resume, seek {seekValue: ms},
+ * shuffle.toggle, repeat.toggle, and play {media, playlist} for an entry of the queue. The volume goes to the
+ * host as `volume.set` {percent} (Emkay turns it into mycroft.volume.set; volume shows only when the host gives one).
+ */
 const nowPlaying: Template = (d, ctx) => {
   const quiet: TemplateContext = { send: ctx.send, fault: () => {} };
   const cover = imageSrc(d.image, quiet);
   const playing = str(d.status).toLowerCase() === 'playing';
-  const button = (label: string, glyph: string, event: string, large = false) => h('button', { class: large ? 'round' : 'flat', 'aria-label': label, onclick: ocpSend(ctx, event) }, glyph);
+  const length = Number(d.length ?? d.duration) || 0;
+  const position = Math.min(length, Number(d.position) || 0);
+  const button = (label: string, glyph: string, event: string, cls = 'flat', data: Json = {}) =>
+    h('button', { class: cls, 'aria-label': label, title: label, onclick: () => ctx.send(event, data) }, glyph);
+
+  // the seek bar: dragged, it sends the new place when let go; the time beside it follows the drag
+  let seek: HTMLElement | false = false;
+  if (length > 0) {
+    const now = h('span', { class: 'time' }, clock(position));
+    const bar = h('input', { type: 'range', min: '0', max: String(length), step: '1000', value: String(position), 'aria-label': 'Position' }) as HTMLInputElement;
+    bar.style.setProperty('--done', `${(position / length) * 100}%`);
+    holdWhileDragged(bar);
+    bar.addEventListener('input', () => {
+      now.textContent = clock(Number(bar.value));
+      bar.style.setProperty('--done', `${(Number(bar.value) / length) * 100}%`);
+    });
+    bar.addEventListener('change', () => ctx.send('seek', { seekValue: Number(bar.value) }));
+    seek = h('div', { class: 'seek' }, now, bar, h('span', { class: 'time' }, clock(length)));
+  }
+
+  const loop = str(d.loopStatus) || 'None';
+  const shuffled = d.shuffleStatus === true;
+  const toggles = h(
+    'div',
+    { class: 'toggles' },
+    h('button', { class: `flat toggle${shuffled ? ' on' : ''}`, 'aria-pressed': String(shuffled), 'aria-label': 'Shuffle', title: 'Shuffle', onclick: () => ctx.send('shuffle.toggle') }, lineIcon('shuffle')),
+    h('button', { class: `flat toggle${loop !== 'None' ? ' on' : ''}`, 'aria-pressed': String(loop !== 'None'), 'aria-label': `Repeat: ${loop}`, title: `Repeat: ${loop}`, onclick: () => ctx.send('repeat.toggle') }, lineIcon('repeat', loop === 'Track' ? '1' : '')),
+  );
+
+  let volume: HTMLElement | false = false;
+  if (typeof d.volume === 'number') {
+    const v = h('input', { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round(d.volume * 100)), 'aria-label': 'Volume' }) as HTMLInputElement;
+    v.style.setProperty('--done', `${Math.round(d.volume * 100)}%`);
+    holdWhileDragged(v);
+    v.addEventListener('input', () => v.style.setProperty('--done', `${v.value}%`));
+    v.addEventListener('change', () => ctx.send('volume.set', { percent: Number(v.value) / 100 }));
+    volume = h('div', { class: 'volume' }, lineIcon('quiet'), v, lineIcon('loud'));
+  }
+
+  // the queue: what comes, to pick from (the one playing marked)
+  const queue = (Array.isArray(d.playlist) ? d.playlist : []).filter((x): x is Json => !!x && typeof x === 'object');
+  const at = Number(d.playlistPosition ?? -1);
+  const list =
+    queue.length > 1 &&
+    h(
+      'ol',
+      { class: 'queue', 'aria-label': 'Queue' },
+      ...queue.slice(0, 50).map((e, i) =>
+        h(
+          'li',
+          { class: i === at ? 'current' : '', role: 'button', tabindex: '0', onclick: () => ctx.send('play', { media: e, playlist: queue }) },
+          h('span', { class: 'n' }, String(i + 1)),
+          h('span', { class: 'what' }, h('strong', {}, str(e.title) || '…'), !blank(e.artist) && h('small', {}, str(e.artist))),
+        ),
+      ),
+    );
+
   return page(
     'player',
-    cover ? withFallback(h('img', { src: cover, alt: '' }) as HTMLImageElement) : h('div', { class: 'cover' }, '♪'),
-    h('h1', {}, str(d.title) || 'Playing'),
-    !blank(d.artist) && h('p', {}, str(d.artist)),
+    h(
+      'div',
+      { class: 'now' },
+      cover ? withFallback(h('img', { src: cover, alt: '' }) as HTMLImageElement) : h('div', { class: 'cover' }, '♪'),
+      h('div', { class: 'what' }, h('h1', {}, str(d.title) || 'Playing'), !blank(d.artist) && h('p', {}, str(d.artist))),
+    ),
+    seek,
     h(
       'div',
       { class: 'transport' },
-      d.canPrev === true && button('Previous', '⏮', 'previous'),
-      button(playing ? 'Pause' : 'Play', playing ? '❚❚' : '▶', playing ? 'pause' : 'resume', true),
-      d.canNext === true && button('Next', '⏭', 'next'),
+      button('Previous', '⏮', 'previous', d.canPrev === false ? 'flat dim' : 'flat'),
+      button(playing ? 'Pause' : 'Play', playing ? '❚❚' : '▶', playing ? 'pause' : 'resume', 'round'),
+      button('Next', '⏭', 'next', d.canNext === false ? 'flat dim' : 'flat'),
     ),
+    h('div', { class: 'more' }, toggles, volume),
+    list,
   );
 };
 

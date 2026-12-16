@@ -57,7 +57,8 @@ function toast(text: string): void {
 
 async function demoFrames() {
   const base = import.meta.env.BASE_URL;
-  const files = ['full_demo', 'system_confirm', 'system_select', 'system_input'];
+  // ?demo=player plays one recording (public/demo/<name>.jsonl) instead of them all
+  const files = params.get('demo')?.split(',').filter((f) => /^[a-z0-9_]+$/.test(f)) || ['full_demo', 'system_confirm', 'system_select', 'system_input', 'player'];
   const texts = await Promise.all(files.map((f) => fetch(`${base}demo/${f}.jsonl`).then((r) => r.text())));
   return texts.flatMap((t) => [...parseJsonLines(t), { type: 'idle', session_id: sessionId }]);
 }

@@ -177,7 +177,13 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     const ns = state.current;
     const asPage = ns && ns.template && !FACE_TEMPLATES.has(ns.template);
     const key = (ns ? `${ns.skillId}|${ns.template}|${JSON.stringify(ns.data)}` : '') + (speech.open ? '|speech' : '');
-    if (key !== shownKey) {
+    // a slider on the page is being dragged (the player's seek bar): the new data waits until it is let go
+    const held = page.querySelector('.page[data-hold="1"]');
+    if (key !== shownKey && held) {
+      held.addEventListener('pointerup', () => refresh(), { once: true });
+      held.addEventListener('change', () => refresh(), { once: true });
+    }
+    if (key !== shownKey && !held) {
       shownKey = key;
       // a skill's own page is being fetched: the face stays until it is here
       if (asPage && askPage(ns.skillId, ns.template!)) return;

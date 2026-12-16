@@ -153,8 +153,14 @@ The raw results are in `docs/measure-*.json`.
   `mycroft.mic.listen` on the core bus, as visage does). A swipe sideways over a page goes back (`onBack`).
 - **Slow devices.** `motion: 'cut'` draws still frames, as reduced motion does.
 
-Not done: media transport beyond play and pause, video, a real map, several pages per namespace (`focus` only keeps a
-namespace alive), the resting homescreen with ambient chips, and visage's other face styles as packs.
+OCP's player page (`OVOSSyncPlayer`) is a whole media player: a seek bar to drag (`seek` {seekValue: ms}, sent when
+it is let go, and the page waits while it is dragged), previous / play-pause / next, shuffle and repeat
+(`shuffle.toggle`, `repeat.toggle`, from `shuffleStatus` and `loopStatus`), the volume when the host gives one
+(`volume`, 0–1; sends `volume.set` {percent}), and the queue to pick from (`playlist`, `playlistPosition`; a tap sends
+`play` {media, playlist}). `?demo=player` shows it.
+
+Not done: video, a real map, several pages per namespace (`focus` only keeps a namespace alive), and visage's other
+face styles as packs. The resting homescreen with ambient chips is left out on purpose: a screensaver skill does that.
 
 ## Run it
 
