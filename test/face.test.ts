@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Attention } from '../src/attention';
-import { FaceController } from '../src/face/face';
+import { FaceController, idleGesture } from '../src/face/face';
 import { bundledFace } from '../src/face/packs';
 import { LIP_POINTS, MOUTHS, REST, visemeAt } from '../src/face/visemes';
 import { statusRole } from '../src/status';
@@ -139,5 +139,33 @@ describe('sheet faces', () => {
     c.express('evil', 1);
     t = 1001;
     expect(c.sheetFace).toBe(null);
+  });
+});
+
+describe('the idle life', () => {
+  it('waits a while, then glances; yawns only after a long wait, tired eyes after longer', () => {
+    expect(idleGesture(5000, 0.1)).toBeNull();
+    const seen = (waited: number) => new Set(Array.from({ length: 200 }, (_, i) => idleGesture(waited, i / 200)));
+    expect(seen(20000)).not.toContain('yawning');
+    expect(seen(20000)).toContain('glance-left');
+    expect(seen(120000)).toContain('yawning');
+    expect(seen(120000)).toContain('tired');
+    expect(seen(600000)).toContain('tired');
+  });
+  it('only moves a resting face with nothing else on it, and a yawn opens the mouth', () => {
+    let t = 0;
+    const c = new FaceController(() => t);
+    t = 30000;
+    c.setMode('listening');
+    expect(c.idle(0.1, 0)).toBeNull();
+    c.setMode('rest');
+    t += 200000;
+    const g = c.idle(0.99, 0);
+    expect(g).not.toBeNull();
+    expect(c.idle(0.1)).toBeNull(); // something is held already
+    t += 20000;
+    c.express('yawning');
+    expect(c.targetCode()).toBe(7);
+    expect(c.targetLid).toBeGreaterThan(0.5);
   });
 });

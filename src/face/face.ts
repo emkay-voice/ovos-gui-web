@@ -5,7 +5,7 @@
  * on screen and the page is visible.
  */
 import { ASSET_LOADED, Face, FaceFrame, Mode, badgePath, faceMoves, paintFace } from './pack';
-import { MOUTHS, Point, REST, lerpPoints, visemeAt } from './visemes';
+import { MOUTHS, Point, REST, YAWN, lerpPoints, visemeAt } from './visemes';
 import { SHEET } from './sheet';
 
 const EASE_MS = 45;
@@ -38,6 +38,10 @@ interface Pose {
   lid?: number;
   /** 0..1: the smile turns flat (0.5) or down (1). */
   frown?: number;
+  /** A viseme the mouth holds (a yawn opens it). */
+  mouth?: number;
+  /** How slowly the eyes move there, ms (a lazy glance while waiting). */
+  ease?: number;
 }
 
 /** The poses the face draws itself (expressive eyes; other packs keep their eyes still). */
@@ -50,7 +54,51 @@ const POSES: Record<string, Pose> = {
   sad: { look: [0, 0.3], lid: 0.45, frown: 1 },
   shy: { look: [0.25, 0.35], lid: 0.3 },
   skeptical: { look: [0.35, -0.1], lid: 0.4, frown: 0.5 },
-  yawning: { lid: SLEEPY_LID },
+  yawning: { lid: 0.7, mouth: YAWN, look: [0, -0.12], ease: 420 },
+  tired: { lid: 0.42, look: [0, 0.12], ease: 900 },
+  // while the face waits: small, slow glances (the idle life below)
+  'glance-left': { look: [-0.26, 0.03], ease: 300 },
+  'glance-right': { look: [0.26, 0.03], ease: 300 },
+  'glance-up': { look: [0.08, -0.24], ease: 340 },
+  'glance-down': { look: [-0.05, 0.22], ease: 340 },
+};
+
+/**
+ * The face's life while it waits with nothing to do: after a little while it glances about now and then, blinks
+ * twice, and the longer it waits the more it yawns and gets tired eyes. A gesture every IDLE_EVERY ms or so.
+ */
+const IDLE_AFTER = 15000;
+const IDLE_EVERY: [number, number] = [6000, 15000];
+const YAWNS_AFTER = 90000;
+const TIRED_AFTER = 300000;
+export type IdleGesture = 'glance-left' | 'glance-right' | 'glance-up' | 'glance-down' | 'double-blink' | 'yawning' | 'tired';
+
+/** Which gesture, from how long the face has waited and a random number 0..1. Pure. */
+export function idleGesture(waited: number, r: number): IdleGesture | null {
+  if (waited < IDLE_AFTER) return null;
+  const tiredness = waited >= TIRED_AFTER ? 2 : waited >= YAWNS_AFTER ? 1 : 0;
+  const table: [IdleGesture, number][] = [
+    ['glance-left', 0.22],
+    ['glance-right', 0.22],
+    ['glance-up', 0.12],
+    ['glance-down', 0.12],
+    ['double-blink', 0.16],
+    ['yawning', [0, 0.1, 0.16][tiredness]],
+    ['tired', [0, 0.04, 0.2][tiredness]],
+  ];
+  const total = table.reduce((s, [, w]) => s + w, 0);
+  let x = r * total;
+  for (const [g, w] of table) if ((x -= w) < 0) return g;
+  return 'glance-left';
+}
+const IDLE_HOLD: Record<IdleGesture, [number, number]> = {
+  'glance-left': [1200, 2600],
+  'glance-right': [1200, 2600],
+  'glance-up': [1000, 2000],
+  'glance-down': [1200, 2400],
+  'double-blink': [0, 0],
+  yawning: [2200, 2800],
+  tired: [5000, 9000],
 };
 
 /**
@@ -83,6 +131,8 @@ const ease = (dt: number, ms: number) => 1 - Math.exp(-dt / ms);
 export class FaceController {
   mode: Mode = 'rest';
   sleeping = false;
+  /** When the face last began to rest (setMode), for its idle life. */
+  restSince: number;
   private blinkUntil = 0;
   private wideUntil = 0;
   private happyUntil = 0;
@@ -95,9 +145,12 @@ export class FaceController {
   private anchor = 0;
   /** Called when a target changes, so a sleeping view wakes up and draws. */
   changed: () => void = () => {};
-  constructor(public now: () => number = () => performance.now()) {}
+  constructor(public now: () => number = () => performance.now()) {
+    this.restSince = this.now();
+  }
 
   setMode(mode: Mode): void {
+    if (mode !== this.mode) this.restSince = this.now();
     if (mode === 'thinking' && this.mode !== 'thinking') this.thinkingSince = this.now();
     this.mode = mode;
     if (mode !== 'speaking') this.visemes = null;
@@ -160,6 +213,30 @@ export class FaceController {
     return this.sheet ? asked : name;
   }
 
+  /**
+   * One gesture of the idle life, if the face is resting with nothing else on it; `r` is a random number. Returns
+   * the gesture made (the view blinks a second time for 'double-blink'), or null.
+   */
+  idle(r = Math.random(), r2 = Math.random()): IdleGesture | null {
+    const now = this.now();
+    if (this.mode !== 'rest' || this.sleeping || this.endsAt() !== Infinity) return null;
+    const g = idleGesture(now - this.restSince, r);
+    if (!g) return null;
+    if (g === 'double-blink') this.blink();
+    else {
+      const [lo, hi] = IDLE_HOLD[g];
+      this.pose = POSES[g];
+      this.poseUntil = now + lo + r2 * (hi - lo);
+    }
+    this.changed();
+    return g;
+  }
+
+  /** How fast the eyes move to where they look now, ms. */
+  get lookEase(): number {
+    return this.posed?.ease ?? EYE_EASE_MS;
+  }
+
   /** The sheet face being held (laughing, proud …), or null. */
   get sheetFace(): string | null {
     return this.sheet && this.now() < this.sheetUntil ? this.sheet : null;
@@ -181,7 +258,8 @@ export class FaceController {
   }
 
   targetCode(): number {
-    if (this.mode !== 'speaking' || !this.visemes) return REST;
+    if (this.mode !== 'speaking') return this.posed?.mouth ?? REST;
+    if (!this.visemes) return REST;
     return visemeAt(this.visemes, (this.now() - this.anchor) / 1000) ?? REST;
   }
 
@@ -231,7 +309,10 @@ export class FaceView {
   private last = 0;
   private start = performance.now();
   private nextBlink = 0;
+  private nextIdle = 0;
   private raf = 0;
+  /** The idle life (glances, yawns); a host can turn it off. */
+  idleLife = true;
   compact = false;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -244,6 +325,7 @@ export class FaceView {
     this.ctx = canvas.getContext('2d')!;
     controller.changed = () => this.sync();
     this.scheduleBlink(performance.now());
+    this.scheduleIdle(performance.now());
     new ResizeObserver(() => this.resize()).observe(canvas);
     document.addEventListener('visibilitychange', () => this.sync());
     document.addEventListener(ASSET_LOADED, () => this.draw());
@@ -276,6 +358,10 @@ export class FaceView {
     this.nextBlink = now + BLINK_MIN + Math.random() * (BLINK_MAX - BLINK_MIN);
   }
 
+  private scheduleIdle(now: number): void {
+    this.nextIdle = now + IDLE_EVERY[0] + Math.random() * (IDLE_EVERY[1] - IDLE_EVERY[0]);
+  }
+
   private tick(now: number): void {
     this.raf = 0;
     const dt = now - this.last;
@@ -286,10 +372,15 @@ export class FaceView {
         c.blink();
         this.scheduleBlink(now);
       }
+      if (now >= this.nextIdle) {
+        // a double blink: the second follows when the first has opened
+        if (this.idleLife && c.idle() === 'double-blink') this.nextBlink = now + BLINK_FOR + 160;
+        this.scheduleIdle(now);
+      }
       this.lips = lerpPoints(this.lips, MOUTHS[c.targetCode()], ease(dt, EASE_MS));
       this.eyeOpen += (c.targetEyeOpen - this.eyeOpen) * ease(dt, EYE_EASE_MS);
       this.eyeScale += (c.targetEyeScale - this.eyeScale) * ease(dt, EYE_EASE_MS);
-      const k = ease(dt, EYE_EASE_MS);
+      const k = ease(dt, c.lookEase);
       this.lid += (c.targetLid - this.lid) * ease(dt, LID_EASE_MS);
       const [tx, ty] = c.targetLook;
       this.look = [this.look[0] + (tx - this.look[0]) * k, this.look[1] + (ty - this.look[1]) * k];
@@ -333,18 +424,20 @@ export class FaceView {
 
   private sleepUntilBlink(now: number): void {
     clearTimeout(this.wake);
-    const at = Math.min(this.nextBlink, this.controller.endsAt());
+    const at = Math.min(this.nextBlink, this.idleLife ? this.nextIdle : Infinity, this.controller.endsAt());
     this.wake = setTimeout(() => this.sync(), Math.max(16, at - now));
   }
 
   private frame(): FaceFrame {
     const c = this.controller;
-    const viseme = c.targetCode();
+    const code = c.targetCode();
+    // packs know Mycroft's seven; the yawn is drawn from the outline (lips) and told as wide open
+    const viseme = code === YAWN ? 0 : code;
     const common = { mode: c.mode, viseme, compact: this.compact, palette: this.face.palette };
     this.lastSheet = this.sheetFor();
     const elapsed = (performance.now() - this.start) / 1000;
     if (this.still)
-      return { ...common, eyeOpen: c.targetEyeOpen, eyeScale: 1, lips: MOUTHS[viseme], elapsed: 0, lid: c.sleeping ? SLEEPY_LID : 0, look: c.targetLook, glint: null, happy: c.targetHappy, frown: c.targetFrown, sheet: this.sheetFor() };
+      return { ...common, eyeOpen: c.targetEyeOpen, eyeScale: 1, lips: MOUTHS[code], elapsed: 0, lid: c.sleeping ? SLEEPY_LID : 0, look: c.targetLook, glint: null, happy: c.targetHappy, frown: c.targetFrown, sheet: this.sheetFor() };
     const glint = c.waiting ? -Math.PI / 2 + ((elapsed / GLINT_TURN) % 1) * Math.PI * 2 : null;
     return { ...common, eyeOpen: this.eyeOpen, eyeScale: this.eyeScale, lips: this.lips, elapsed, lid: this.lid, look: this.look, glint, happy: this.happy, frown: this.frown, sheet: this.sheetFor() };
   }

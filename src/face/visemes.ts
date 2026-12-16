@@ -3,6 +3,8 @@
  * lib/face/visemes.dart). Shapes are in a 200 x 100 box centred on (100, 50). Pure.
  */
 export const REST = 4;
+/** A mouth shape beyond Mycroft's seven: the yawn. Packs are told viseme 0 (wide open) for it. */
+export const YAWN = 7;
 export const LIP_POINTS = 9;
 export const CX = 100;
 export const CY = 50;
@@ -25,6 +27,7 @@ export const SHAPES: Record<number, Shape> = {
   4: { w: 56, up: 0, down: 0, round: 1, smile: 7 }, // b p m, pause: closed smile
   5: { w: 34, up: 11, down: 11, round: 0.4, smile: 2 }, // f v: narrow lens
   6: { w: 16, up: 14, down: 14, round: 0.5, smile: 0 }, // oy ao: tiny round
+  7: { w: 30, up: 26, down: 34, round: 0.55, smile: 0 }, // not a viseme: a yawn, tall and open (YAWN)
 };
 
 function lipY(s: Shape, x: number, opening: number, sign: number): number {

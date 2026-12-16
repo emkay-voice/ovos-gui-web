@@ -160,7 +160,10 @@ it is let go, and the page waits while it is dragged), previous / play-pause / n
 `play` {media, playlist}). `?demo=player` shows it.
 
 Not done: video, a real map, several pages per namespace (`focus` only keeps a namespace alive), and visage's other
-face styles as packs. The resting homescreen with ambient chips is left out on purpose: a screensaver skill does that.
+face styles as packs. The resting homescreen with ambient chips is left out on purpose: a screensaver skill does that, and the face itself
+lives while it waits – after a while it glances about now and then, blinks twice, and the longer nothing happens the more
+it yawns and gets tired eyes (`FaceView.idleLife`, on by default; `yawning` and `tired` are expressions a skill can ask
+for too).
 
 ## Run it
 
