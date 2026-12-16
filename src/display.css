@@ -86,7 +86,8 @@
 .speech .bubble { position: relative; align-self: stretch; font-size: clamp(19px, 4.6cqmin, 30px); background: var(--card); border-radius: 22px;
   padding: .7em .9em; display: flex; flex-direction: column; gap: .45em; box-shadow: 0 0 0 1px var(--line);
   animation: bubble-in .22s ease-out; }
-.speech .bubble::after { content: ''; position: absolute; right: 34px; bottom: -14px; width: 26px; height: 26px;
+/* the tail sits over the badge's middle: the badge is 16px + its half in from the right, the bubble the page's padding */
+.speech .bubble::after { content: ''; position: absolute; right: max(16px, calc(16px + clamp(64px, 16cqmin, 128px) / 2 - var(--pad) - 13px)); bottom: -14px; width: 26px; height: 26px;
   background: var(--card); box-shadow: 1px 1px 0 0 var(--line); transform: rotate(45deg); border-radius: 0 0 6px 0; }
 .speech .bubble.short { align-self: center; text-align: center; font-size: clamp(30px, 8.5cqmin, 72px); font-weight: 600;
   padding: .6em .9em; margin-bottom: auto; margin-top: auto; }

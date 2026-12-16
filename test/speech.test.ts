@@ -65,6 +65,25 @@ describe('show what is said', () => {
     expect(s.open).toBe(false);
   });
 
+  it('goes by itself when the audio never says it ended (stopped, cut off), so the face comes back', () => {
+    const s = new SpeechPage('always', () => {}, () => t);
+    s.said('Once upon a time there was a little tin soldier.');
+    s.started();
+    expect(s.open).toBe(true);
+    advance(60000);
+    expect(s.open).toBe(false);
+  });
+
+  it('a few words go in a big bubble, many at reading size', () => {
+    const s = new SpeechPage('always', () => {}, () => t);
+    s.said('Lettuce in!');
+    s.started();
+    expect(s.el.querySelector('.bubble')!.classList.contains('short')).toBe(true);
+    s.said('Once upon a time there was a little tin soldier who stood on one leg, as steady as the others on two.');
+    s.started();
+    expect(s.el.querySelector('.bubble')!.classList.contains('short')).toBe(false);
+  });
+
   it('off shows nothing', () => {
     const s = new SpeechPage('off', () => {}, () => t);
     s.said('Once upon a time there was a little tin soldier who stood on one leg, as steady as the others on two.');

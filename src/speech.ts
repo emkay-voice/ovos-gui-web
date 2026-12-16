@@ -25,6 +25,8 @@ interface Line {
 
 /** At most this many characters on the page are written big. */
 const SHORT_CHARS = 70;
+/** A line whose end never comes is taken as ended this long after it should have been. */
+const SAFETY_MS = 6000;
 
 export class SpeechPage {
   readonly el = h('section', { class: 'page speech', 'aria-live': 'polite' });
@@ -77,6 +79,9 @@ export class SpeechPage {
     this.size();
     this.startedAt = this.now();
     this.duration = (this.current.words.length / WORDS_PER_SECOND) * 1000;
+    // if the audio never says it ended (stopped, cut off), the page still goes, so the face comes back
+    clearTimeout(this.linger);
+    this.linger = setTimeout(() => this.ended(), this.duration + SAFETY_MS);
     clearInterval(this.timer);
     this.timer = setInterval(() => this.tick(), 80);
     this.tick();
@@ -88,6 +93,10 @@ export class SpeechPage {
     const last = visemes[visemes.length - 1];
     const end = Array.isArray(last) ? Number(last[1]) : NaN;
     if (Number.isFinite(end) && end > 0) this.duration = end * 1000;
+    if (Number.isFinite(end) && end > 0) {
+      clearTimeout(this.linger);
+      this.linger = setTimeout(() => this.ended(), this.duration + SAFETY_MS);
+    }
   }
 
   /** Audio ended: the line is whole; the page lingers for the next one. */
