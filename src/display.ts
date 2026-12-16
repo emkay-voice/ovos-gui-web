@@ -97,10 +97,31 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   // button); a swipe sideways goes back.
   const INTERACTIVE = 'button, a, input, select, textarea, label, iframe, [role=button], [tabindex]';
   let down: { x: number; y: number; t: number; target: EventTarget | null } | null = null;
-  page.addEventListener('pointerdown', (e) => (down = { x: e.clientX, y: e.clientY, t: e.timeStamp, target: e.target }));
+  // while a finger is on the page, new data waits (a skill that updates often – jamband, each bar – would otherwise
+  // swap the button under it, and the tap would never become a click); it is drawn just after the click
+  let pressed = false;
+  let afterPress = false;
+  let pressTimer: ReturnType<typeof setTimeout> | undefined;
+  const release = () => {
+    if (!pressed) return;
+    pressed = false;
+    clearTimeout(pressTimer);
+    if (afterPress) setTimeout(() => {
+      afterPress = false;
+      refresh();
+    }, 0);
+  };
+  page.addEventListener('pointerdown', (e) => {
+    down = { x: e.clientX, y: e.clientY, t: e.timeStamp, target: e.target };
+    pressed = true;
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(release, 1500);
+  });
+  page.addEventListener('pointercancel', release);
   page.addEventListener('pointerup', (e) => {
     const d = down;
     down = null;
+    setTimeout(release, 0);
     if (!d) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y, dt = e.timeStamp - d.t;
     if (Math.abs(dx) > 60 && Math.abs(dy) < 40 && dt < 700) return void options.onBack?.();
@@ -307,8 +328,15 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   askOver.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   let shownPage = { id: '', skill: '', index: 0 };
+  // new data for the page on the screen comes often and a few keys at a time (self.gui["a"] = …; self.gui["b"] = …):
+  // drawn at most every DATA_MS, the last data winning
+  const DATA_MS = 50;
+  let drawnAt = 0;
+  let dataTimer: ReturnType<typeof setTimeout> | undefined;
   const refresh = () => {
     const hadFirst = page.firstElementChild;
+    // the same page with new data: drawn in place, without coming in anew
+    let samePage = false;
     const ns = state.current;
     const asPage = ns && ns.template && !FACE_TEMPLATES.has(ns.template);
     const key = (ns ? `${ns.skillId}|${ns.template}|${ns.entry?.index ?? 0}/${ns.entry?.count ?? 1}|${JSON.stringify(ns.data)}` : '') + (speech.open ? '|speech' : '');
@@ -318,8 +346,21 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       held.addEventListener('pointerup', () => refresh(), { once: true });
       held.addEventListener('change', () => refresh(), { once: true });
     }
+    const pageNow = ns && asPage ? `${ns.skillId}|${ns.template}|${ns.entry?.index ?? 0}` : '';
+    const dataOnly = key !== shownKey && !!pageNow && hadFirst !== null && hadFirst !== speech.el && pageNow === `${shownPage.id}|${shownPage.index}`;
+    if (key !== shownKey && !held && pressed) {
+      afterPress = true;
+      return;
+    }
+    if (dataOnly && !held && performance.now() - drawnAt < DATA_MS) {
+      clearTimeout(dataTimer);
+      dataTimer = setTimeout(refresh, DATA_MS);
+      return;
+    }
     if (key !== shownKey && !held) {
       shownKey = key;
+      clearTimeout(dataTimer);
+      drawnAt = performance.now();
       // a skill's own page is being fetched: the face stays until it is here
       if (asPage && askPage(ns.skillId, ns.template!)) return;
       const el =
@@ -336,13 +377,17 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       const index = ns?.entry?.index ?? 0;
       const turned = el && ns && hadFirst && ns.skillId === shownPage.skill && (ns.entry?.count ?? 1) > 1 && index !== shownPage.index;
       if (turned) el.classList.add(index > shownPage.index ? 'turn-next' : 'turn-prev');
+      samePage = !!el && dataOnly && !turned;
       // another page (or none): a question asked over the last one goes with it
       if (pageId !== shownPage.id || !el) closeAsk();
       shownPage = { id: pageId, skill: ns?.skillId ?? '', index };
       const next = el ? [el] : speech.open ? [speech.el] : [];
       // the last page fades out where it was, while the face grows back
       if (!next.length && page.childElementCount && !page.querySelector('iframe') && moves()) leave();
+      // where the page was scrolled to stays, when only its data changed
+      const scrolled = samePage && hadFirst instanceof HTMLElement ? hadFirst.scrollTop : 0;
       page.replaceChildren(...next);
+      if (scrolled && el) el.scrollTop = scrolled;
       if (ns?.template === 'SYSTEM_face') controller.sleeping = Boolean(ns.data.sleeping);
     }
     const content = page.childElementCount > 0;
@@ -361,7 +406,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       view.sync();
       view.draw();
     }
-    if (content && page.firstElementChild !== hadFirst && !full && moves()) {
+    if (content && page.firstElementChild !== hadFirst && !samePage && !full && moves()) {
       // the page comes in softly, a little after the face has started on its way
       page.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], {
         duration: 320, delay: hadContent ? 0 : 140, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards',
