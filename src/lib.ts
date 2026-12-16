@@ -12,6 +12,10 @@ export type { Transport } from './gui1/client';
 export { LegacyBridge, LegacyState, SocketChannel, legacyOverNetwork, templateOf } from './gui1/legacy';
 export type { Channel, LegacyOptions } from './gui1/legacy';
 export { bundledFaces, loadFace } from './face/packs';
+// the face on its own, for a preview beside a face being made (Emkay Blocks, Emkay Code): a canvas, a pack, a mode
+export { FaceController, FaceView } from './face/face';
+export { buildFace, mergeSpec, available as faceParts, COLOURWAYS, type FaceSpec } from './face/spec';
+export { resolve as resolveFace } from './face/pack';
 export { FORMAT as FACE_FORMAT } from './face/pack';
 export type { Manifest as FaceManifest, CodePack } from './face/pack';
 export { registerSkillPage, SKILL_PAGES } from './skills';

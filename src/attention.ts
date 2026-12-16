@@ -12,11 +12,14 @@ export const QUIET_AFTER_HANDLED = 4000;
 const UNMATCHED_SAD = 4;
 export const FADE_AFTER_AUDIO = 1000;
 export const STUCK_AFTER = 20000;
+const MAX_STEPS = 20;
 
 export class Attention {
   /** True while OVOS listens, thinks or speaks, and a moment after. */
   shown = false;
   private timer?: ReturnType<typeof setTimeout>;
+  /** The steps of an expression made of steps still to come; a new question stops them. */
+  private steps: ReturnType<typeof setTimeout>[] = [];
 
   constructor(
     private readonly face: FaceController,
@@ -30,9 +33,11 @@ export class Attention {
   handle(topic: string, data: Json): void {
     const role = statusRole(topic);
     const mode = this.face.mode;
+    if (role === 'listenStart' || role === 'thinkStart' || role === 'stopped' || role === 'expression') this.stopSteps();
     switch (role) {
       case 'expression':
-        if (typeof data.name === 'string') this.face.express(data.name, typeof data.seconds === 'number' ? data.seconds : undefined);
+        if (Array.isArray(data.steps)) this.playSteps(data.steps);
+        else if (typeof data.name === 'string') this.face.express(data.name, typeof data.seconds === 'number' ? data.seconds : undefined);
         break;
       case 'listenStart':
         this.show('listening');
@@ -76,6 +81,27 @@ export class Attention {
         this.onChange();
         break;
     }
+  }
+
+  /**
+   * An expression made of steps (`steps: [{name, seconds}, …]`), each held for its seconds (2 s when it gives none,
+   * at most 30), then back to rest; at most 20 steps.
+   */
+  private playSteps(steps: unknown[]): void {
+    let at = 0;
+    for (const s of steps.slice(0, MAX_STEPS)) {
+      if (!s || typeof s !== 'object' || typeof (s as Json).name !== 'string') continue;
+      const name = (s as Json).name as string;
+      const secs = Math.max(0.1, Math.min(30, Number((s as Json).seconds) || 2));
+      this.steps.push(setTimeout(() => this.face.express(name, secs), at));
+      at += secs * 1000;
+    }
+    this.steps.push(setTimeout(() => this.face.express('rest'), at));
+  }
+
+  private stopSteps(): void {
+    for (const t of this.steps) clearTimeout(t);
+    this.steps = [];
   }
 
   private show(next: Mode): void {

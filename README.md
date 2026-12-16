@@ -179,6 +179,10 @@ ember, mint, rose, ice, mark1 – or `#RRGGBB` tokens); `ovos.face.get` asks; `o
 names there are for each part and every expression; `ovos.face.picker` asks the host for its picker (`onFacePicker`).
 visage's `visage.face.*` names work too, so a skill made for visage (Emkay Blocks' face blocks) works here. The host
 keeps a changed face with `onFaceChange` and starts with it again as `faceSpec`.
+`ovos.face.set` also takes a whole data pack, `{"pack": {…ovos-face/1…}}` – no code, so anyone on the bus may – and
+`ovos.face.expression` an expression in steps, `{"steps": [{"name": "look-up", "seconds": 0.5}, {"name": "happy"}]}`,
+played in order and back to rest (a new question stops it). The face is a library on its own too (`FaceController`,
+`FaceView`, `buildFace`), for a preview next to a face being made.
 
 `SYSTEM_map` is a real map: OpenStreetMap's tiles laid out around the place (`latitude`, `longitude`, `zoom`, 13 by
 default), its pin, + and − to zoom, and the tiles' credit. A host sets its own tiles with `setMapTiles(url, credit)`, or

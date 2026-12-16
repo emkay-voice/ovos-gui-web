@@ -1,6 +1,6 @@
 {
   "name": "ovos-gui-web",
-  "version": "0.2.0-a21",
+  "version": "0.2.0-a22",
   "description": "A small, web-native OVOS GUI-1 client: the visage and Emkay faces on a canvas, the GUI-1 templates as HTML",
   "scripts": {
     "test": "vitest run",

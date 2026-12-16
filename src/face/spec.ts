@@ -12,6 +12,8 @@ import { SHEET } from './sheet';
 
 export interface FaceSpec {
   preset: string;
+  /** A data pack sent with the message itself (`ovos.face.set` {pack}): no code, so anyone on the bus may. */
+  pack?: Manifest;
   eyes?: string;
   mouth?: string;
   mouthSize?: 'regular' | 'large';
@@ -53,7 +55,18 @@ export function available() {
 /** A spec merged with what `set` asks for; unknown keys and bad values are left out (and named in `faults`). */
 export function mergeSpec(spec: FaceSpec, data: Record<string, unknown>, faults: string[] = []): FaceSpec {
   const next: FaceSpec = { ...spec };
-  if (typeof data.preset === 'string' && data.preset) {
+  if (data.pack && typeof data.pack === 'object') {
+    const pack = data.pack as Manifest;
+    if (pack.format === 'ovos-face/1' && typeof pack.name === 'string' && pack.layout) {
+      next.pack = structuredClone(pack);
+      next.preset = pack.name;
+      delete next.eyes;
+      delete next.mouth;
+      delete next.mouthSize;
+      delete next.colours;
+    } else faults.push('pack (not an ovos-face/1 data pack)');
+  } else if (typeof data.preset === 'string' && data.preset) {
+    delete next.pack;
     next.preset = data.preset;
     // a new preset brings its own parts, unless this message names them too
     delete next.eyes;
@@ -89,9 +102,17 @@ export function mergeSpec(spec: FaceSpec, data: Record<string, unknown>, faults:
   return next;
 }
 
+/** A data pack sent inline: visage's styles are loaded first when it names one of them. */
+async function packFace(pack: Manifest, options: { trustedOrigins?: string[] }): Promise<Face> {
+  const name = (p: Manifest['eyes']) => (typeof p === 'string' ? p : p.style);
+  const reg = styleNames();
+  if (!reg.eyes.includes(name(pack.eyes)) || !reg.mouth.includes(name(pack.mouth))) await loadFace('robot', options);
+  return resolve(pack);
+}
+
 /** The face a spec draws: its preset, with the parts it changes. */
 export async function buildFace(spec: FaceSpec, options: { trustedOrigins?: string[] } = {}): Promise<Face> {
-  const base = await loadFace(spec.preset, options);
+  const base = spec.pack ? await packFace(spec.pack, options) : await loadFace(spec.preset, options);
   if (!spec.eyes && !spec.mouth && !spec.mouthSize && !spec.colours) return base;
   const reg = styleNames();
   if ((spec.eyes && !reg.eyes.includes(spec.eyes)) || (spec.mouth && !reg.mouth.includes(spec.mouth))) {
