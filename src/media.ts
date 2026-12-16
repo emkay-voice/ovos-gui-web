@@ -6,6 +6,7 @@
  * One <video> element plays it, kept across redraws, and OCP's OVOSVideoPlayer page shows it.
  */
 import type { Json } from './gui1/frames';
+import { clock } from './skills';
 
 export const MEDIA_PREFIX = 'gui.player.media.service.';
 const PLAYER = { STOPPED: 0, PLAYING: 1, PAUSED: 2 };
@@ -26,12 +27,29 @@ export class MediaService {
   /** Something to redraw: the title came, or it started or stopped. */
   changed: () => void = () => {};
   private stopping = false;
+  /** It should play: asked to, and not paused or stopped since. */
+  private wanted = false;
+
+  private whenBack(tries = 0): void {
+    if (!this.wanted || this.stopping) return;
+    if (this.el.isConnected) return play(this.el);
+    // gone for good (the page closed): a few seconds, then it stays paused
+    if (tries < 120) setTimeout(() => this.whenBack(tries + 1), 50);
+    else {
+      this.wanted = false;
+      this.emit(MEDIA_PREFIX + 'sync.status', { state: PLAYER.PAUSED });
+    }
+  }
 
   constructor(private readonly emit: (type: string, data?: Json) => void) {
     const v = document.createElement('video');
     v.className = 'media';
     v.playsInline = true;
-    v.controls = true;
+    // the page's own seek bar and buttons, as the music player's (display.ts): a tap on the picture plays or pauses
+    v.controls = false;
+    v.addEventListener('click', () => this.toggle());
+    v.addEventListener('timeupdate', () => this.tick());
+    v.addEventListener('durationchange', () => this.changed());
     v.preload = 'auto';
     this.el = v;
     const state = (s: number) => emit(MEDIA_PREFIX + 'sync.status', { state: s });
@@ -44,9 +62,13 @@ export class MediaService {
       state(PLAYER.PLAYING);
       this.changed();
     });
-    // the page's own controls pause it too: OCP hears it either way
+    // the page's own controls pause it too: OCP hears it either way. But a redraw takes the element off the page a
+    // moment, and the browser pauses it for that: not a pause anyone asked for, so it plays on when it is back.
     v.addEventListener('pause', () => {
-      if (!this.stopping && !v.ended) state(PLAYER.PAUSED);
+      if (this.stopping || v.ended) return;
+      if (!v.isConnected && this.wanted) return this.whenBack();
+      this.wanted = false;
+      state(PLAYER.PAUSED);
     });
     v.addEventListener('ended', () => {
       media(MEDIA.END);
@@ -76,18 +98,22 @@ export class MediaService {
         this.stopping = false;
         v.src = data.track;
         v.loop = data.repeat === true;
+        this.wanted = true;
         play(v);
         this.emit(MEDIA_PREFIX + 'get.meta');
         this.changed();
         break;
       case 'pause':
+        this.wanted = false;
         v.pause();
         break;
       case 'resume':
+        this.wanted = true;
         play(v);
         break;
       case 'stop':
         this.stopping = true;
+        this.wanted = false;
         v.pause();
         v.removeAttribute('src');
         v.load();
@@ -102,8 +128,72 @@ export class MediaService {
     return true;
   }
 
+  /** The seek bar drawn last: kept moving by the video itself, not by redraws. */
+  private bar?: { input: HTMLInputElement; now: HTMLElement };
+
+  private tick(): void {
+    const b = this.bar;
+    if (!b || !b.input.isConnected || b.input.dataset.drag) return;
+    const at = this.el.currentTime * 1000;
+    b.input.value = String(at);
+    b.input.style.setProperty('--done', `${(at / Number(b.input.max)) * 100}%`);
+    b.now.textContent = clock(at);
+  }
+
+  /** The seek bar for the page (the music player's look): false while the length is not known (a stream, say). */
+  seekBar(): HTMLElement | false {
+    const length = this.el.duration * 1000;
+    if (!Number.isFinite(length) || length <= 0) return false;
+    const at = this.el.currentTime * 1000;
+    const now = document.createElement('span');
+    now.className = 'time';
+    now.textContent = clock(at);
+    const input = document.createElement('input');
+    Object.assign(input, { type: 'range', min: '0', max: String(length), step: '1000', value: String(at) });
+    input.setAttribute('aria-label', 'Position');
+    input.style.setProperty('--done', `${(at / length) * 100}%`);
+    const hold = (on: boolean) => {
+      input.dataset.drag = on ? '1' : '';
+      const page = input.closest('.page') as HTMLElement | null;
+      if (page) page.dataset.hold = on ? '1' : '';
+    };
+    input.addEventListener('pointerdown', () => hold(true));
+    input.addEventListener('pointerup', () => hold(false));
+    input.addEventListener('pointercancel', () => hold(false));
+    input.addEventListener('input', () => {
+      now.textContent = clock(Number(input.value));
+      input.style.setProperty('--done', `${(Number(input.value) / length) * 100}%`);
+    });
+    input.addEventListener('change', () => {
+      hold(false);
+      this.el.currentTime = Number(input.value) / 1000;
+    });
+    const end = document.createElement('span');
+    end.className = 'time';
+    end.textContent = clock(length);
+    const seek = document.createElement('div');
+    seek.className = 'seek';
+    seek.append(now, input, end);
+    this.bar = { input, now };
+    return seek;
+  }
+
+  /** The whole screen for the picture, where the browser lets it. */
+  fullscreen(): void {
+    try {
+      void this.el.requestFullscreen?.()?.catch(() => {});
+    } catch {
+      /* not here */
+    }
+  }
+
   toggle(): void {
-    if (this.el.paused) play(this.el);
-    else this.el.pause();
+    if (this.el.paused) {
+      this.wanted = true;
+      play(this.el);
+    } else {
+      this.wanted = false;
+      this.el.pause();
+    }
   }
 }

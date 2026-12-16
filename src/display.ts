@@ -200,20 +200,25 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     refresh();
   };
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
-  registerSkillPage('ovos.common_play/OVOSVideoPlayer', (d, ctx) =>
-    pageOf(
-      'video',
-      media.el,
-      h('div', { class: 'what' }, h('h1', {}, str(media.meta.title) || str(d.title)), (str(media.meta.artist) || str(d.artist)) && h('p', {}, str(media.meta.artist) || str(d.artist))),
+  // the video in the music player's place for the cover: the same title, seek bar and buttons (skills.ts nowPlaying)
+  registerSkillPage('ovos.common_play/OVOSVideoPlayer', (d, ctx) => {
+    const title = str(media.meta.title) || str(d.title);
+    const artist = str(media.meta.artist) || str(d.artist);
+    const button = (label: string, glyph: string, cls: string, onclick: () => void) => h('button', { class: cls, 'aria-label': label, title: label, onclick }, glyph);
+    return pageOf(
+      'player video',
+      h('div', { class: 'now' }, media.el, h('div', { class: 'what' }, h('h1', {}, title || 'Video'), artist && h('p', {}, artist))),
+      media.seekBar(),
       h(
         'div',
         { class: 'transport' },
-        h('button', { class: 'flat', 'aria-label': 'Previous', onclick: () => ctx.send('previous') }, '⏮'),
-        h('button', { class: 'round', 'aria-label': media.playing ? 'Pause' : 'Play', onclick: () => media.toggle() }, media.playing ? '❚❚' : '▶'),
-        h('button', { class: 'flat', 'aria-label': 'Next', onclick: () => ctx.send('next') }, '⏭'),
+        button('Previous', '⏮', 'flat', () => ctx.send('previous')),
+        button(media.playing ? 'Pause' : 'Play', media.playing ? '❚❚' : '▶', 'round', () => media.toggle()),
+        button('Next', '⏭', 'flat', () => ctx.send('next')),
+        button('Full screen', '⛶', 'flat', () => media.fullscreen()),
       ),
-    ),
-  );
+    );
+  });
   for (const ev of ['play', 'pause'] as const) media.el.addEventListener(ev, () => media.changed());
 
   // the face over the bus (face/spec.ts): set, get and the picker, under OVOS' names and visage's

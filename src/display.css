@@ -178,9 +178,8 @@ th { color: var(--muted); font-weight: 600; }
 .map-view .credit { position: absolute; left: 4px; bottom: 2px; font-size: 11px; color: #333; background: rgba(255,255,255,.75); padding: 0 4px; border-radius: 3px; }
 .page.map .map-text { padding: 12px var(--pad) calc(12px + var(--gui1-inset-bottom, 0px)); text-align: center; }
 .page.map .map-text h1 { font-size: 1.3em; }
-.page.video { align-items: center; justify-content: center; gap: 12px; text-align: center; }
-.page.video video.media { width: 100%; max-height: 62cqh; border-radius: 16px; background: #000; object-fit: contain; }
-.page.video .what h1 { font-size: 1.3em; } .page.video .what p { color: var(--muted); margin-top: 4px; }
+.player.video .now { width: min(100%, 860px); }
+.player.video video.media { width: 100%; max-height: 56cqh; aspect-ratio: 16 / 9; border-radius: 16px; background: #000; object-fit: contain; cursor: pointer; }
 .player .now { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .player .now h1 { margin: 0; } .player .now p { margin: 4px 0 0; color: var(--muted); }
 .player .seek { display: flex; align-items: center; gap: 12px; width: min(100%, 560px); font-variant-numeric: tabular-nums; color: var(--muted); font-size: .9em; }
@@ -206,6 +205,7 @@ th { color: var(--muted); font-weight: 600; }
 @container (min-width: 720px) and (min-aspect-ratio: 4/3) {
   .player .now { flex-direction: row; text-align: left; gap: 24px; }
   .player .now img, .player .now .cover { width: min(34cqmin, 240px); }
+  .player.video .now { flex-direction: column; text-align: center; gap: 12px; }
 }
 .answers { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
 .answers.column { flex-direction: column; align-items: stretch; }
