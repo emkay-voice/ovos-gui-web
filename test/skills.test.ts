@@ -64,3 +64,26 @@ describe('OCP lists and the alerts buttons', () => {
     expect(sent[1]).toEqual(['ovos.alerts.snooze_alarm', { alarmIndex: '3', alarmContext: 'overview', alarmName: 'wake' }]);
   });
 });
+
+describe('the map', () => {
+  it('lays out tiles around the place, with its pin and credit, and zooms', async () => {
+    const { render, worldPixel } = await import('../src/templates');
+    const [x, y] = worldPixel(0, 0, 1);
+    expect([x, y]).toEqual([256, 256]);
+    const el = render('SYSTEM_map', { latitude: 55.9887, longitude: 12.5137, label: 'Kvistgård', zoom: 14 }, { send: () => {}, fault: () => {} }, 'x')!;
+    const imgs = [...el.querySelectorAll('.tiles img')] as HTMLImageElement[];
+    expect(imgs.length).toBeGreaterThan(20);
+    expect(imgs[0].src).toMatch(/tile\.openstreetmap\.org\/14\//);
+    expect(el.querySelector('.pin')).not.toBeNull();
+    expect(el.textContent).toContain('OpenStreetMap');
+    (el.querySelector('[aria-label="Zoom in"]') as HTMLElement).click();
+    expect((el.querySelector('.tiles img') as HTMLImageElement).src).toMatch(/\/15\//);
+  });
+  it('shows only the place when the host has no tiles', async () => {
+    const { render, setMapTiles } = await import('../src/templates');
+    setMapTiles(null);
+    const el = render('SYSTEM_map', { latitude: 55.9, longitude: 12.5, label: 'X' }, { send: () => {}, fault: () => {} }, 'x')!;
+    expect(el.querySelector('.map-view')).toBeNull();
+    setMapTiles('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+  });
+});

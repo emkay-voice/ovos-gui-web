@@ -15,6 +15,7 @@ export { bundledFaces, loadFace } from './face/packs';
 export { FORMAT as FACE_FORMAT } from './face/pack';
 export type { Manifest as FaceManifest, CodePack } from './face/pack';
 export { registerSkillPage, SKILL_PAGES } from './skills';
+export { setMapTiles } from './templates';
 export { SpeechPage, type SpeechMode } from './speech';
 export { Shell, SLOTS, type Slot, type IconOptions } from './shell';
 export { PAGE_FORMAT, checkPage, renderPage, pageTemplate, pagesOverHttp, type PageDef, type PageNode } from './pages';

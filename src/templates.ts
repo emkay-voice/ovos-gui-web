@@ -67,6 +67,64 @@ const title = (data: Json, ctx: TemplateContext) => {
   return t ? h('h1', {}, t) : null;
 };
 
+/**
+ * The map's tiles: an address with {z}, {x} and {y} (OpenStreetMap's by default), and the line that credits them.
+ * A host sets its own with setMapTiles, or null for no map (the place's name and coordinates only).
+ */
+export const MAP: { tiles: string | null; credit: string } = {
+  tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  credit: '© OpenStreetMap contributors',
+};
+export function setMapTiles(tiles: string | null, credit = MAP.credit): void {
+  MAP.tiles = tiles;
+  MAP.credit = credit;
+}
+
+/** Web Mercator: the place in pixels of the whole world at zoom z (256-pixel tiles). */
+export function worldPixel(lat: number, lon: number, z: number): [number, number] {
+  const n = 256 * 2 ** z;
+  const s = Math.sin((Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI) / 180);
+  return [((lon + 180) / 360) * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
+}
+
+/** A slippy map around the place: tiles laid out from the middle, the pin there, + and − to zoom. */
+function mapView(lat: number, lon: number, zoom0: number): HTMLElement {
+  let zoom = Math.max(2, Math.min(18, Math.round(zoom0)));
+  const tiles = h('div', { class: 'tiles', 'aria-hidden': 'true' });
+  const draw = () => {
+    const [px, py] = worldPixel(lat, lon, zoom);
+    const tx = Math.floor(px / 256),
+      ty = Math.floor(py / 256),
+      n = 2 ** zoom;
+    const imgs: HTMLElement[] = [];
+    for (let dy = -3; dy <= 3; dy++)
+      for (let dx = -4; dx <= 4; dx++) {
+        const x = (((tx + dx) % n) + n) % n,
+          y = ty + dy;
+        if (y < 0 || y >= n) continue;
+        const img = h('img', { src: MAP.tiles!.replace('{z}', String(zoom)).replace('{x}', String(x)).replace('{y}', String(y)), alt: '', draggable: 'false', loading: 'lazy' });
+        img.style.left = `${(tx + dx) * 256 - px}px`;
+        img.style.top = `${y * 256 - py}px`;
+        img.addEventListener('error', () => img.remove(), { once: true });
+        imgs.push(img);
+      }
+    tiles.replaceChildren(...imgs);
+  };
+  draw();
+  const step = (by: number) => () => {
+    zoom = Math.max(2, Math.min(18, zoom + by));
+    draw();
+  };
+  return h(
+    'div',
+    { class: 'map-view', 'data-noswipe': '' },
+    tiles,
+    h('div', { class: 'pin', 'aria-hidden': 'true' }),
+    h('div', { class: 'zoom' }, h('button', { 'aria-label': 'Zoom in', onclick: step(1) }, '+'), h('button', { 'aria-label': 'Zoom out', onclick: step(-1) }, '−')),
+    h('small', { class: 'credit' }, MAP.credit),
+  );
+}
+
 export const page = (kind: string, ...children: Child[]) => h('section', { class: `page ${kind}` }, ...children);
 
 const formatClock = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -221,7 +279,10 @@ export const TEMPLATES: Record<string, Template> = {
       lon = Number(d.longitude);
     const ok = Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
     if (!ok) ctx.fault('latitude or longitude out of range');
-    return page('map', h('div', { class: 'mark', 'aria-hidden': 'true' }, '⌖'), h('h1', {}, text(d, 'label', ctx) ?? ''), h('p', { class: 'muted' }, ok ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : 'Location unavailable'));
+    const label = text(d, 'label', ctx) ?? '';
+    const where = h('p', { class: 'muted' }, ok ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : 'Location unavailable');
+    if (!ok || !MAP.tiles) return page('map', h('div', { class: 'mark', 'aria-hidden': 'true' }, '⌖'), h('h1', {}, label), where);
+    return page('map', mapView(lat, lon, Number(d.zoom) || 13), h('div', { class: 'map-text' }, h('h1', {}, label), where));
   },
 
   // Interactive companions (amendment A, drafted): replies go back as `interaction` frames.

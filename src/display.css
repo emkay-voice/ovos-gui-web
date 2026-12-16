@@ -160,6 +160,16 @@ th { color: var(--muted); font-weight: 600; }
 .page button.flat { border: 0; background: transparent; padding: 10px; font-size: 1.4em; }
 .player img, .player .cover { width: min(42cqmin, 300px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; background: var(--card); display: grid; place-items: center; font-size: 3em; }
 .player { gap: 14px; }
+.page.map:has(.map-view) { padding: 0; gap: 0; justify-content: stretch; }
+.map-view { position: relative; flex: 1; align-self: stretch; width: 100%; min-height: 50%; overflow: hidden; background: #aad3df; }
+.map-view .tiles { position: absolute; left: 50%; top: 50%; }
+.page .map-view .tiles img { position: absolute; width: 256px; height: 256px; max-width: none; max-height: none; border-radius: 0; object-fit: fill; user-select: none; }
+.map-view .pin { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -26px 0 0 -13px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--accent); border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.45); }
+.map-view .zoom { position: absolute; right: 12px; top: calc(12px + var(--gui1-inset-top, 0px)); display: flex; flex-direction: column; gap: 6px; }
+.page .map-view .zoom button { width: 44px; min-height: 44px; padding: 0; font-size: 1.4em; background: rgba(13,17,23,.85); }
+.map-view .credit { position: absolute; left: 4px; bottom: 2px; font-size: 11px; color: #333; background: rgba(255,255,255,.75); padding: 0 4px; border-radius: 3px; }
+.page.map .map-text { padding: 12px var(--pad) calc(12px + var(--gui1-inset-bottom, 0px)); text-align: center; }
+.page.map .map-text h1 { font-size: 1.3em; }
 .page.video { align-items: center; justify-content: center; gap: 12px; text-align: center; }
 .page.video video.media { width: 100%; max-height: 62cqh; border-radius: 16px; background: #000; object-fit: contain; }
 .page.video .what h1 { font-size: 1.3em; } .page.video .what p { color: var(--muted); margin-top: 4px; }

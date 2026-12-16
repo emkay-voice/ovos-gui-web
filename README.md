@@ -173,7 +173,9 @@ retro, hybrid, camera, pod, led, orbit and buddy, with visage's eye styles (bloc
 dot) and mouths (solid, waveform, bars, grille, orb, none) for other packs to use. They follow the face's look and lid,
 so they glance, get tired and sleep too.
 
-Not done: a real map. The resting homescreen with ambient chips is left out on purpose: a screensaver skill does that, and the face itself
+`SYSTEM_map` is a real map: OpenStreetMap's tiles laid out around the place (`latitude`, `longitude`, `zoom`, 13 by
+default), its pin, + and − to zoom, and the tiles' credit. A host sets its own tiles with `setMapTiles(url, credit)`, or
+`setMapTiles(null)` for the place's name and coordinates only (a device kept off the internet, say). The resting homescreen with ambient chips is left out on purpose: a screensaver skill does that, and the face itself
 lives while it waits – after a while it glances about now and then, blinks twice, and the longer nothing happens the more
 it yawns and gets tired eyes (`FaceView.idleLife`, on by default; `yawning` and `tired` are expressions a skill can ask
 for too). When the room is dark (`ovos.face.dark` {dark: true} on the bus, from a light sensor or the host's idea of
