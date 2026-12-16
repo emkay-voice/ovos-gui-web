@@ -88,7 +88,9 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   const page = h('div', { class: 'page-area', 'aria-live': 'polite' });
   const caption = h('p', { class: 'caption-line', 'aria-live': 'polite' });
   const dot = h('span', { class: 'link', role: 'status', 'aria-label': 'Not connected' });
-  const display = h('div', { class: 'gui1-display resting' }, page, talk, caption, dot);
+  // a question asked while a skill's page is shown: in a speech bubble from the face, over the page (display.css)
+  const askOver = h('div', { class: 'ask-over', 'aria-live': 'assertive' });
+  const display = h('div', { class: 'gui1-display resting' }, page, askOver, talk, caption, dot);
   root.append(display);
   const shell = new Shell(display);
   // On a page: a tap where nothing is to be pressed listens, as a tap on the face does (the whole screen is the talk
@@ -277,6 +279,33 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     if (to >= 0 && to < ns.entry.count) turn(ns.skillId, to);
   });
 
+  // A spoken question (`speak` with expect_response: get_response, ask_yesno …) while a skill's page is on the screen
+  // comes in a speech bubble over it, so it is plain that Emkay waits for an answer; what the skill writes stays on
+  // its page. Without a page the speech page shows it already; on the page word for word, it is not shown twice.
+  let question = '';
+  let askTimer: ReturnType<typeof setTimeout> | undefined;
+  const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const closeAsk = () => {
+    question = '';
+    clearTimeout(askTimer);
+    if (!askOver.childElementCount) return;
+    askOver.replaceChildren();
+    askOver.classList.remove('on');
+  };
+  const showAsk = () => {
+    const shown = page.firstElementChild;
+    const text = question;
+    clearTimeout(askTimer);
+    if (!text || !shown || shown === speech.el || speech.mode === 'off') return;
+    if (plain(shown.textContent ?? '').includes(plain(text))) return;
+    const bubble = h('div', { class: 'bubble', role: 'status', onclick: () => closeAsk() }, h('p', { class: text.length <= 70 ? 'line q short' : 'line q' }, text));
+    askOver.replaceChildren(bubble);
+    askOver.classList.add('on');
+    // nobody answered: it goes after a while (a skill that waits longer asks again)
+    askTimer = setTimeout(closeAsk, 45000);
+  };
+  askOver.addEventListener('pointerdown', (e) => e.stopPropagation());
+
   let shownPage = { id: '', skill: '', index: 0 };
   const refresh = () => {
     const hadFirst = page.firstElementChild;
@@ -307,6 +336,8 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       const index = ns?.entry?.index ?? 0;
       const turned = el && ns && hadFirst && ns.skillId === shownPage.skill && (ns.entry?.count ?? 1) > 1 && index !== shownPage.index;
       if (turned) el.classList.add(index > shownPage.index ? 'turn-next' : 'turn-prev');
+      // another page (or none): a question asked over the last one goes with it
+      if (pageId !== shownPage.id || !el) closeAsk();
       shownPage = { id: pageId, skill: ns?.skillId ?? '', index };
       const next = el ? [el] : speech.open ? [speech.el] : [];
       // the last page fades out where it was, while the face grows back
@@ -422,11 +453,22 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       if (faceBus(frame.eventName, frame.data)) return;
       attention.handle(frame.eventName, frame.data);
       const role = statusRole(frame.eventName);
-      if (role === 'thinkEnd' && frame.eventName.endsWith('speak') && typeof frame.data.utterance === 'string') speech.said(frame.data.utterance);
+      const spoken = role === 'thinkEnd' && frame.eventName.endsWith('speak') && typeof frame.data.utterance === 'string';
+      if (spoken) speech.said(frame.data.utterance as string);
       else if (role === 'speakStart') speech.started();
       else if (role === 'visemes') speech.timing(frame.data.visemes);
       else if (role === 'speakEnd') speech.ended();
       else if (role === 'listenStart' || role === 'thinkStart' || role === 'stopped') speech.close();
+      // a question over the page: shown when its audio starts (or soon, if no audio says so); any other line, an
+      // answer heard, or stop takes it away
+      if (spoken) {
+        closeAsk();
+        if (frame.data.expect_response === true) {
+          question = (frame.data.utterance as string).trim();
+          askTimer = setTimeout(showAsk, 1500);
+        }
+      } else if (role === 'speakStart' && question && !askOver.childElementCount) showAsk();
+      else if (role === 'thinkStart' || role === 'stopped') closeAsk();
       if (options.captions !== false && frame.eventName === 'ovos.utterance.speak' && typeof frame.data.utterance === 'string') {
         caption.textContent = frame.data.utterance;
         clearTimeout(captionTimer);

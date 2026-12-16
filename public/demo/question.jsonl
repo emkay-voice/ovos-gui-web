@@ -1,0 +1,6 @@
+{"_note": "a question asked over a skill's page: the bubble from the face (speak with expect_response)"}
+{"type": "welcome", "protocol": "ovos-gui-1", "version": 1, "session_id": "default", "server": "demo"}
+{"type": "template", "skill_id": "ovos-skill-math-teacher.openvoiceos", "template": "SYSTEM_text", "data": {"title": "Brøker som figurer", "text": "En pizza er skåret i 8 stykker.\nDe 3 stykker er farvede.\n\n🟧🟧🟧⬜⬜⬜⬜⬜"}}
+{"type": "activated", "skill_id": "ovos-skill-math-teacher.openvoiceos", "session_id": "default"}
+{"type": "status", "event_name": "ovos.utterance.speak", "data": {"utterance": "Hvor mange stykker er farvede?", "expect_response": true}, "session_id": "default"}
+{"type": "status", "event_name": "ovos.listener.record.started", "data": {}, "session_id": "default"}
