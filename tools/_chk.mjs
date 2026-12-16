@@ -1,0 +1,17 @@
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox','--autoplay-policy=no-user-gesture-required'] });
+const p = await b.newPage(); await p.setViewport({ width: 412, height: 860 });
+await p.goto('https://app.emkay.ai/pr/369/');
+await p.waitForFunction(() => { const s = document.getElementById('start'); return s && !s.hidden; }, { timeout: 300000 });
+const bootSvg = await p.evaluate(() => !!document.querySelector('#boot .boot-face svg, #boot .boot-face canvas'));
+await p.click('#start');
+await p.waitForFunction(() => document.querySelector('#gui-web .link')?.classList.contains('up'), { timeout: 120000 });
+await new Promise(r => setTimeout(r, 8000));
+console.log('boot face', bootSvg);
+console.log('web_pages', JSON.stringify(await p.evaluate(() => window.emkayScreen.call("web_pages", {}).catch(e => 'ERR ' + e))));
+await p.evaluate(() => { window.__t = {}; window.emkayScreen.subscribe('core', (raw) => { const m = JSON.parse(raw); if (m.type === 'ovos.utterance.speak' && !window.__t.speak) window.__t.speak = performance.now(); if (m.type === 'ovos.audio.output.ended' && !window.__t.ended) window.__t.ended = performance.now(); }); });
+const t0 = await p.evaluate(() => { window.emkayScreen.call("core_send", { raw: JSON.stringify({ type: "recognizer_loop:utterance", data: { utterances: ["set a timer for 2 minutes"], lang: "en-US" }, context: {} }) }); return performance.now(); });
+await p.waitForFunction(() => document.querySelector('#gui-web .page-area')?.innerText.match(/\d:\d\d/), { timeout: 60000 }).catch(() => {});
+const t = await p.evaluate(() => ({ page: performance.now(), ...window.__t, text: document.querySelector('#gui-web .page-area')?.innerText.slice(0, 80) }));
+console.log('timer: speak +' + ((t.speak - t0) / 1000).toFixed(1) + 's, said done +' + ((t.ended - t0) / 1000).toFixed(1) + 's, page +' + ((t.page - t0) / 1000).toFixed(1) + 's', JSON.stringify(t.text));
+await b.close();

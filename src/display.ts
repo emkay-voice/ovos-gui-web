@@ -132,8 +132,18 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   display.dataset.face = view.face.manifest.name;
   const state = new GuiState();
   // Wide screens show the page beside a full face; narrow ones show the face as a badge over the page.
-  const wide = matchMedia('(min-aspect-ratio: 4/3) and (min-width: 720px)');
-  wide.addEventListener('change', () => refresh());
+  // wide or narrow by the display's own size (as display.css's container queries), not the window's: the display
+  // may sit beside a terminal or an editor in a wide window
+  const wide = { matches: false };
+  const measure = () => {
+    const w = display.clientWidth, h = display.clientHeight;
+    const now = w >= 720 && h > 0 && w / h >= 4 / 3;
+    if (now !== wide.matches) {
+      wide.matches = now;
+      refresh();
+    }
+  };
+  if (typeof ResizeObserver === 'function') new ResizeObserver(measure).observe(display);
   let shownKey = '';
   let captionTimer: ReturnType<typeof setTimeout> | undefined;
   const speech = new SpeechPage(options.speech ?? 'long', () => {

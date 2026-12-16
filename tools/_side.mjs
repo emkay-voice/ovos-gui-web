@@ -1,0 +1,15 @@
+import puppeteer from 'puppeteer-core';
+const [url, W, H, tag] = process.argv.slice(2);
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const p = await b.newPage(); await p.setViewport({ width: +W, height: +H });
+await p.goto(url);
+await p.waitForFunction(() => { const s = document.getElementById('start'); return s && !s.hidden; }, { timeout: 300000 });
+await p.click('#start');
+await p.waitForFunction(() => document.querySelector('#gui-web .link')?.classList.contains('up'), { timeout: 120000 });
+await new Promise(r => setTimeout(r, +(process.env.WAIT || 20000)));
+const bus = (type, data) => p.evaluate((type, data) => { window.emkayScreen.call("core_send", { raw: JSON.stringify({ type, data, context: { skill_id: "probe.flip" } }) }); }, type, data);
+await bus("gui.value.set", { __from: "probe.flip", title: "Vejret", text: "8 grader og overskyet" });
+await bus("gui.page.show", { __from: "probe.flip", page_names: ["SYSTEM_TextFrame"], index: 0, __idle: true });
+await new Promise(r => setTimeout(r, 2000));
+await p.waitForFunction(() => document.querySelector('.gui1-display.content'), { timeout: 60000 }).catch(() => {}); await new Promise(r => setTimeout(r, 1500)); await p.screenshot({ path: `/tmp/side-${tag}.png` });
+await b.close();

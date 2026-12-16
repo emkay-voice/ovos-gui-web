@@ -1,0 +1,15 @@
+import puppeteer from 'puppeteer-core';
+const url = process.argv[2];
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox','--autoplay-policy=no-user-gesture-required'] });
+const p = await b.newPage(); await p.setViewport({ width: 1280, height: 800 });
+const errs = []; p.on('pageerror', e => errs.push(String(e)));
+await p.goto(url);
+await p.waitForFunction(() => { const s = document.getElementById('start'); return s && !s.hidden; }, { timeout: 300000 });
+await p.screenshot({ path: '/tmp/tp-0.png' });
+await p.click('#start');
+await new Promise(r => setTimeout(r, 25000));
+await p.screenshot({ path: '/tmp/tp-1.png' });
+const term = await p.evaluate(() => document.querySelector('.terminal-screen')?.innerText || 'none');
+console.log(term);
+console.log('errors', errs.slice(0, 3));
+await b.close();

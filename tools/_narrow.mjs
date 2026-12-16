@@ -1,0 +1,10 @@
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const p = await b.newPage(); await p.setViewport({ width: 1280, height: 800 });
+await p.evaluateOnNewDocument(() => { document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = 'body{margin:0} body > *:not(script){position:absolute!important; left:0!important; top:0!important; width:420px!important; height:800px!important; right:auto!important; bottom:auto!important; outline:2px solid #444}'; document.head.append(s); }); });
+await p.goto('http://127.0.0.1:8779/?hold=2500');
+await p.waitForFunction(() => document.querySelector('.gui1-display.content:not(.fullscreen)'), { timeout: 60000 });
+await new Promise(r => setTimeout(r, 1200));
+await p.screenshot({ path: '/tmp/narrow.png', clip: { x: 0, y: 0, width: 640, height: 800 } });
+console.log(await p.evaluate(() => { const d = document.querySelector('.gui1-display'); const f = d.querySelector('.face').getBoundingClientRect(); return JSON.stringify({ w: d.clientWidth, face: [f.x, f.y, f.width, f.height].map(Math.round) }); }));
+await b.close();
