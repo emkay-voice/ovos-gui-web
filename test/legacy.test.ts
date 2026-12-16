@@ -94,6 +94,20 @@ describe('LegacyBridge', () => {
     ]);
   });
 
+  it('turns to another of a namespace\'s pages when the client asks (the pager)', async () => {
+    const { gui, bridge, frames } = await bridged();
+    gui.push({ type: 'mycroft.session.list.insert', namespace: 'mycroft.system.active_skills', position: 0, data: [{ skill_id: 's' }] });
+    gui.push({ type: 'mycroft.gui.list.insert', namespace: 's', position: 0, data: [{ url: 'One.qml' }, { url: 'Two.qml' }] });
+    const last = () => frames.filter((f) => f.type === 'template').pop()!;
+    expect([last().template, last().index, last().page_count]).toEqual(['One', 0, 2]);
+    bridge.send(JSON.stringify({ type: 'focus', namespace: 's', page_number: 1 }));
+    expect([last().template, last().index]).toEqual(['Two', 1]);
+    const n = frames.length;
+    bridge.send(JSON.stringify({ type: 'focus', namespace: 's', page_number: 1 }));
+    bridge.send(JSON.stringify({ type: 'focus', namespace: 's', page_number: 5 }));
+    expect(frames.length).toBe(n);
+  });
+
   it('starts from nothing when it asks ovos-gui to replay its state', async () => {
     const gui = new FakeChannel();
     const bridge = new LegacyBridge(gui, null, { settleMs: 0, hello: { type: 'mycroft.gui.connected', gui_id: 'x' } });

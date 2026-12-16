@@ -159,8 +159,15 @@ it is let go, and the page waits while it is dragged), previous / play-pause / n
 (`volume`, 0–1; sends `volume.set` {percent}), and the queue to pick from (`playlist`, `playlistPosition`; a tap sends
 `play` {media, playlist}). `?demo=player` shows it.
 
-Not done: video, a real map, several pages per namespace (`focus` only keeps a namespace alive), and visage's other
-face styles as packs. The resting homescreen with ambient chips is left out on purpose: a screensaver skill does that, and the face itself
+A namespace with several pages (`index`, `page_count`) gets a pager: dots to tap, arrows, and a swipe turn the pages,
+sent as `focus` (the legacy bridge shows the page at once, as mycroft-gui turns its own pages).
+
+The screen is also OVOS' media player, as mycroft-gui is: ovos-media's GUI backends (ovos-media-plugin-qt5, for video)
+send `gui.player.media.service.play` / pause / resume / stop, and a <video> on OCP's `OVOSVideoPlayer` page plays the
+track and answers with `…sync.status`, `…current.media.status` and `…get.meta` (the legacy bridge passes just these
+between the screen and the core bus). `PlaylistView`, the page beside it, is the queue.
+
+Not done: a real map, and visage's other face styles as packs. The resting homescreen with ambient chips is left out on purpose: a screensaver skill does that, and the face itself
 lives while it waits – after a while it glances about now and then, blinks twice, and the longer nothing happens the more
 it yawns and gets tired eyes (`FaceView.idleLife`, on by default; `yawning` and `tired` are expressions a skill can ask
 for too). When the room is dark (`ovos.face.dark` {dark: true} on the bus, from a light sensor or the host's idea of

@@ -9,6 +9,7 @@ import type { Transport } from './client';
 import type { Json } from './frames';
 import { PROTOCOL, VERSION } from './frames';
 import { statusRole } from '../status';
+import { MEDIA_PREFIX } from '../media';
 
 /** One text stream: the legacy GUI socket, or the core bus. */
 export interface Channel {
@@ -197,8 +198,18 @@ export class LegacyBridge implements Transport {
       }
     } else if (f.type === 'interaction') {
       this.event(String(f.namespace), String(f.event), (f.data as Json) ?? {});
+    } else if (f.type === 'bus' && String(f.msg_type).startsWith(MEDIA_PREFIX)) {
+      // the screen as the media player (media.ts) answers on the core bus, as mycroft-gui's media service does
+      this.core?.send(JSON.stringify({ type: f.msg_type, data: (f.data as Json) ?? {}, context: { source: 'ovos-gui-web' } }));
     } else if (f.type === 'focus') {
       this.event(String(f.namespace), FOCUS, { number: f.page_number, skillId: f.namespace });
+      // another of the namespace's pages (the pager): shown at once, as mycroft-gui turns its own pages
+      const ns = this.state.ns(String(f.namespace));
+      const n = Number(f.page_number) | 0;
+      if (n !== ns.focus && n >= 0 && n < ns.pages.length) {
+        ns.focus = n;
+        this.diff();
+      }
     }
   }
 
@@ -270,7 +281,7 @@ export class LegacyBridge implements Transport {
       return;
     }
     const topic = String(m.type ?? '');
-    if (statusRole(topic) || topic.startsWith('gui.ambient.')) this.emit({ type: 'status', event_name: topic, data: (m.data as Json) ?? {}, session_id: this.session });
+    if (statusRole(topic) || topic.startsWith('gui.ambient.') || topic.startsWith(MEDIA_PREFIX)) this.emit({ type: 'status', event_name: topic, data: (m.data as Json) ?? {}, session_id: this.session });
   }
 }
 

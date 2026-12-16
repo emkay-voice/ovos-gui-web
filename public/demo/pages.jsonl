@@ -1,0 +1,4 @@
+{"_note": "a skill with three pages: the pager"}
+{"type": "welcome", "protocol": "ovos-gui-1", "version": 1, "session_id": "default", "server": "demo"}
+{"type": "template", "skill_id": "ovos-skill-recipe-helper.emkay-voice", "template": "SYSTEM_text", "data": {"title": "Pandekager", "text": "Trin 2 af 3: Pisk æg og mælk sammen, og rør melet i lidt ad gangen."}, "session_id": "default", "index": 1, "page_count": 3}
+{"type": "activated", "skill_id": "ovos-skill-recipe-helper.emkay-voice", "session_id": "default"}

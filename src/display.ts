@@ -13,7 +13,8 @@ import { statusRole } from './status';
 import { Gui1Client, Transport } from './gui1/client';
 import { Frame, Json, focusFrame, interactionFrame } from './gui1/frames';
 import { GuiState } from './state';
-import { FACE_TEMPLATES, h, render } from './templates';
+import { FACE_TEMPLATES, h, page as pageOf, render } from './templates';
+import { MediaService } from './media';
 
 export interface DisplayOptions {
   transport: () => Transport;
@@ -172,11 +173,62 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     return true;
   };
 
+  // A namespace with several pages (GUI-1 `index` / `page_count`): dots to tap, arrows, and a swipe turn them.
+  // the screen as the media player (media.ts): OCP's video page shows its <video>
+  const media = new MediaService((type, data = {}) => send({ type: 'bus', msg_type: type, data }));
+  media.changed = () => {
+    shownKey = '';
+    refresh();
+  };
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  registerSkillPage('ovos.common_play/OVOSVideoPlayer', (d, ctx) =>
+    pageOf(
+      'video',
+      media.el,
+      h('div', { class: 'what' }, h('h1', {}, str(media.meta.title) || str(d.title)), (str(media.meta.artist) || str(d.artist)) && h('p', {}, str(media.meta.artist) || str(d.artist))),
+      h(
+        'div',
+        { class: 'transport' },
+        h('button', { class: 'flat', 'aria-label': 'Previous', onclick: () => ctx.send('previous') }, '⏮'),
+        h('button', { class: 'round', 'aria-label': media.playing ? 'Pause' : 'Play', onclick: () => media.toggle() }, media.playing ? '❚❚' : '▶'),
+        h('button', { class: 'flat', 'aria-label': 'Next', onclick: () => ctx.send('next') }, '⏭'),
+      ),
+    ),
+  );
+  for (const ev of ['play', 'pause'] as const) media.el.addEventListener(ev, () => media.changed());
+
+  const turn = (skillId: string, to: number) => send(focusFrame(skillId, to));
+  const pager = (skillId: string, index: number, count: number) =>
+    h(
+      'nav',
+      { class: 'pager', 'aria-label': 'Pages' },
+      h('button', { class: 'turn', 'aria-label': 'Previous page', disabled: index === 0, onclick: () => turn(skillId, index - 1) }, '‹'),
+      ...Array.from({ length: count }, (_, i) =>
+        h('button', { class: i === index ? 'dot on' : 'dot', 'aria-label': `Page ${i + 1} of ${count}`, 'aria-current': i === index && 'page', onclick: () => turn(skillId, i) }),
+      ),
+      h('button', { class: 'turn', 'aria-label': 'Next page', disabled: index === count - 1, onclick: () => turn(skillId, index + 1) }, '›'),
+    );
+  let swipeFrom: [number, number] | null = null;
+  page.addEventListener('pointerdown', (e) => {
+    const t = e.target as HTMLElement;
+    swipeFrom = t.closest('input, textarea, select, iframe, .queue, [data-noswipe]') ? null : [e.clientX, e.clientY];
+  });
+  page.addEventListener('pointerup', (e) => {
+    const ns = state.current;
+    if (!swipeFrom || !ns?.entry || ns.entry.count < 2) return;
+    const dx = e.clientX - swipeFrom[0];
+    const dy = e.clientY - swipeFrom[1];
+    swipeFrom = null;
+    if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    const to = ns.entry.index + (dx < 0 ? 1 : -1);
+    if (to >= 0 && to < ns.entry.count) turn(ns.skillId, to);
+  });
+
   const refresh = () => {
     const hadFirst = page.firstElementChild;
     const ns = state.current;
     const asPage = ns && ns.template && !FACE_TEMPLATES.has(ns.template);
-    const key = (ns ? `${ns.skillId}|${ns.template}|${JSON.stringify(ns.data)}` : '') + (speech.open ? '|speech' : '');
+    const key = (ns ? `${ns.skillId}|${ns.template}|${ns.entry?.index ?? 0}/${ns.entry?.count ?? 1}|${JSON.stringify(ns.data)}` : '') + (speech.open ? '|speech' : '');
     // a slider on the page is being dragged (the player's seek bar): the new data waits until it is let go
     const held = page.querySelector('.page[data-hold="1"]');
     if (key !== shownKey && held) {
@@ -195,6 +247,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
         }, ns.skillId);
       if (asPage && !el) fault(`${ns.template}: not a template this display renders; declined`);
       if (el) speech.close();
+      if (el && ns.entry && ns.entry.count > 1) el.append(pager(ns.skillId, ns.entry.index, ns.entry.count));
       const next = el ? [el] : speech.open ? [speech.el] : [];
       // the last page fades out where it was, while the face grows back
       if (!next.length && page.childElementCount && !page.querySelector('iframe') && moves()) leave();
@@ -292,6 +345,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   const onFrame = (frame: Frame) => {
     state.apply(frame);
     if (frame.type === 'status') {
+      if (media.handle(frame.eventName, frame.data)) return;
       attention.handle(frame.eventName, frame.data);
       const role = statusRole(frame.eventName);
       if (role === 'thinkEnd' && frame.eventName.endsWith('speak') && typeof frame.data.utterance === 'string') speech.said(frame.data.utterance);

@@ -367,6 +367,8 @@ export const SKILL_PAGES: Record<string, Template> = {
   'ovos.common_play/PlayerLoader': nowPlaying,
   'ovos.common_play/OVOSSyncPlayer': nowPlaying,
   'ovos.common_play/SuggestionsView': ocpSuggestions,
+  // ovos-media-plugin-qt5 shows Home, the player and PlaylistView side by side; the queue from playlistModel, or `playlist`
+  'ovos.common_play/PlaylistView': (d, ctx) => ocpSuggestions({ ...d, playlistModel: d.playlistModel ?? { data: Array.isArray(d.playlist) ? d.playlist : [] } }, ctx),
   'ovos.common_play/Home': ocpHome,
   'ovos.common_play/busy': () => page('loading', h('div', { class: 'spinner', 'aria-hidden': 'true' }), h('p', {}, 'Looking for something to play…')),
 };

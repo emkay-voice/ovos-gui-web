@@ -110,6 +110,12 @@
     calc(var(--pad) + var(--gui1-inset-bottom, 0px)) calc(var(--pad) + var(--gui1-inset-left, 0px));
   display: flex; flex-direction: column; gap: 16px; font-size: clamp(16px, 2.6cqmin, 24px);
 }
+.page .pager { margin-top: auto; align-self: center; display: flex; align-items: center; gap: 6px; padding-top: 8px; }
+.page .pager button { border: 0; background: transparent; min-height: 40px; padding: 0 10px; }
+.page .pager .turn { font-size: 1.6em; color: var(--muted); } .page .pager .turn:disabled { opacity: .25; cursor: default; }
+.page .pager .dot { width: 26px; min-height: 26px; padding: 0; }
+.page .pager .dot::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--line); transition: background .2s, transform .2s; }
+.page .pager .dot.on::after { background: var(--accent); transform: scale(1.25); }
 .page h1 { margin: 0; font-size: 1.6em; line-height: 1.15; }
 .page p { margin: 0; line-height: 1.4; }
 .page .muted, .page .caption { color: var(--muted); }
@@ -154,6 +160,9 @@ th { color: var(--muted); font-weight: 600; }
 .page button.flat { border: 0; background: transparent; padding: 10px; font-size: 1.4em; }
 .player img, .player .cover { width: min(42cqmin, 300px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; background: var(--card); display: grid; place-items: center; font-size: 3em; }
 .player { gap: 14px; }
+.page.video { align-items: center; justify-content: center; gap: 12px; text-align: center; }
+.page.video video.media { width: 100%; max-height: 62cqh; border-radius: 16px; background: #000; object-fit: contain; }
+.page.video .what h1 { font-size: 1.3em; } .page.video .what p { color: var(--muted); margin-top: 4px; }
 .player .now { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .player .now h1 { margin: 0; } .player .now p { margin: 4px 0 0; color: var(--muted); }
 .player .seek { display: flex; align-items: center; gap: 12px; width: min(100%, 560px); font-variant-numeric: tabular-nums; color: var(--muted); font-size: .9em; }
