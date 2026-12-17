@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { type PanelClient, PanelError, type PanelPage } from '../src/panel/client';
-import { drawPanelPage } from '../src/panel/draw';
+import { drawPanelPage, labelKey } from '../src/panel/draw';
 import { menuOf } from '../src/panel/menu';
 
 /** A panel that answers from a table, and keeps what it was asked. */
@@ -156,6 +156,24 @@ describe('a described page on the screen', () => {
     (d.el.querySelector('.row button') as HTMLButtonElement).click();
     await flush();
     expect(asked.at(-1)).toEqual({ how: 'post', path: '/form', body: { ref: 'b0.form', values: { from: '21:30' } } });
+  });
+
+  it('only some blocks of a page: one part of a long page for a simple menu', () => {
+    const { client } = fake();
+    const d = drawPanelPage(
+      client,
+      page([
+        { type: 'text', ref: 'b0', text: 'x.intro' },
+        { type: 'text', ref: 'b1', text: { key: 'x.sound.intro', en: 'Which microphone' } },
+        { type: 'actions', ref: 'b2', heading: { key: 'x.sound', en: 'Sound' }, actions: [{ ref: 'b2.a0', label: 'x.test', send: 'ovos.x.test' }] },
+        { type: 'actions', ref: 'b3', heading: 'x.sensors', actions: [{ ref: 'b3.a0', label: 'x.on', send: 'ovos.x.on' }] },
+      ]),
+      { lang: 'en', only: (b) => labelKey(b.heading) === 'x.sound' || labelKey(b.text) === 'x.sound.intro' },
+    );
+    expect(d.el.textContent).toContain('Which microphone');
+    expect(d.el.textContent).toContain('Sound');
+    expect(d.el.querySelectorAll('button').length).toBe(1);
+    expect(d.el.textContent).not.toContain('x.intro');
   });
 
   it('a locked change says so, and the host hears it', async () => {

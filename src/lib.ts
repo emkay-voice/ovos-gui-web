@@ -26,7 +26,7 @@ export { Shell, SLOTS, type Slot, type IconOptions } from './shell';
 export { PAGE_FORMAT, checkPage, renderPage, pageTemplate, pagesOverHttp, type PageDef, type PageNode } from './pages';
 // the control panel's described pages (controlpanel.json) and its menu, drawn in the screen's look (#7)
 export { httpPanel, PanelError, type PanelClient, type PanelNav, type PanelNavPage, type PanelNavGroup, type PanelPage, type PanelBlock } from './panel/client';
-export { drawPanelPage, COMMON as PANEL_WORDS, type DrawnPage } from './panel/draw';
+export { drawPanelPage, labelKey, COMMON as PANEL_WORDS, type DrawnPage, type DrawOptions } from './panel/draw';
 export { drawPanelMenu, menuOf, openPanelPage, type MenuOptions } from './panel/menu';
 
 import { FaceController as _FaceController, FaceView as _FaceView } from './face/face';

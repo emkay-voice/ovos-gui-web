@@ -52,6 +52,18 @@ export interface DrawOptions {
    * true, and then nothing is sent.
    */
   onTap?: (send: string, sent: { key: string | null; data?: unknown }) => boolean | void;
+  /**
+   * Only some of the page's blocks: a host's simple menu can show one part of a long page ("Microphone and
+   * speaker" of a device page), with the whole page elsewhere. `labelKey(block.heading)` reads a block's heading.
+   */
+  only?: (block: PanelBlock, index: number) => boolean;
+}
+
+/** The key of a label ("browserdevice.sound"), whether it came as a key or as {key, en}. */
+export function labelKey(label: unknown): string | undefined {
+  if (typeof label === 'string') return label;
+  if (label && typeof label === 'object' && typeof (label as { key?: unknown }).key === 'string') return (label as { key: string }).key;
+  return undefined;
 }
 
 export interface DrawnPage {
@@ -825,7 +837,8 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
   const root = el('div', 'cp-page');
   // the simple part on top; the blocks a page marks "advanced" folded away together under Advanced at its foot
   let advanced: HTMLDetailsElement | null = null;
-  for (const block of page.blocks ?? []) {
+  for (const [index, block] of (page.blocks ?? []).entries()) {
+    if (opts.only && !opts.only(block, index)) continue;
     let made: HTMLElement | null;
     try {
       made = (draw[block.type] ?? draw.unknown)(block);
