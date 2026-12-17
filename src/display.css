@@ -141,6 +141,20 @@
 .page img { max-width: 100%; }
 .loading, .status, .error, .clock, .timer, .confirm, .map, .player, .weather { align-items: center; justify-content: center; text-align: center; }
 .text .body { font-size: 1.3em; white-space: pre-line; }
+.md { display: flex; flex-direction: column; gap: .7em; line-height: 1.45; }
+.text.markdown .md { font-size: 1.15em; }
+.md > * { margin: 0; }
+.md h1 { font-size: 1.6em; } .md h2 { font-size: 1.35em; } .md h3 { font-size: 1.15em; } .md h4, .md h5, .md h6 { font-size: 1em; }
+.md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { line-height: 1.2; }
+.md ul, .md ol { margin: 0; padding-left: 1.4em; } .md li + li { margin-top: .25em; } .md li > ul, .md li > ol { margin-top: .25em; }
+.md a { color: var(--accent); }
+.md code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; background: var(--card); border-radius: 6px; padding: .1em .35em; }
+.md pre { background: var(--card); border-radius: 12px; padding: 12px 14px; overflow: auto; }
+.md pre code { background: none; padding: 0; font-size: .85em; white-space: pre; }
+.md blockquote { border-left: 4px solid var(--line); padding-left: 14px; color: var(--muted); display: flex; flex-direction: column; gap: .5em; }
+.md hr { border: 0; border-top: 1px solid var(--line); width: 100%; }
+.md img { max-width: 100%; border-radius: 10px; }
+.md .md-table { overflow-x: auto; }
 .image img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
 .mark { width: 2.6em; height: 2.6em; border-radius: 50%; display: grid; place-items: center; font-size: 2em; border: 3px solid currentColor; }
 .mark.ok { color: var(--ok); } .mark.bad { color: var(--bad); }

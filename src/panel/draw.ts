@@ -45,6 +45,13 @@ export interface DrawOptions {
   common?: Record<string, string>;
   /** A change needed the token: the host may offer to unlock (Emkay's settings lock). */
   onLocked?: () => void;
+  /**
+   * A button was tapped, called in the tap itself, before anything goes to the panel. The browser only allows
+   * some things in a tap – full screen, installing as an app, asking for the microphone – and an answer back
+   * over the panel and the bus can come too late for them. A host that does the button's `send` itself returns
+   * true, and then nothing is sent.
+   */
+  onTap?: (send: string, sent: { key: string | null; data?: unknown }) => boolean | void;
 }
 
 export interface DrawnPage {
@@ -136,7 +143,7 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
     };
   }
 
-  type Action = { label?: Label; send?: string; ref?: string; download?: unknown; confirm?: Label; confirm_text?: string; done?: Label; privileged?: boolean; secondary?: boolean; when?: string };
+  type Action = { label?: Label; send?: string; data?: unknown; ref?: string; download?: unknown; confirm?: Label; confirm_text?: string; done?: Label; privileged?: boolean; secondary?: boolean; when?: string };
 
   function button(action: Action, onClick: () => void): HTMLButtonElement {
     const b = el('button', '', t(action.label)) as HTMLButtonElement;
@@ -196,6 +203,11 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
             setTimeout(() => URL.revokeObjectURL(a.href), 30000);
           })
           .catch((e) => say(why(e), true));
+        return;
+      }
+      if (action.send && opts.onTap?.(action.send, { key, data: action.data }) === true) {
+        say(t(action.done || 'common.done'));
+        after?.(null);
         return;
       }
       client

@@ -47,6 +47,7 @@ That needs nothing on disk – handy for a quick screen from a script or Emkay B
 |---|---|---|
 | `heading` | `text` | the page's title |
 | `text` | `text`, `muted`, `size: "large"` | a paragraph |
+| `markdown` | `text` | markdown, bound first (see below) |
 | `big` | `text` | a big number or word – a time, a temperature |
 | `image` | `src`, `alt`, `fit: "contain" \| "cover"` | http(s) or `data:image/` only, as GUI-1 asks |
 | `chips` | `items: [{value, label}]` | small cards in a row |
@@ -64,3 +65,27 @@ so pages can grow without breaking older clients.
 HTML can do anything – which is the problem: a skill's page would run in the display's own page, next to the
 settings people keep there. `SYSTEM_html` stays for the rare page that needs it, in a sandboxed frame. Most screens
 are a title, a number, a list and a couple of buttons, and those are safe as data.
+
+## Markdown
+
+A skill that only wants a heading, a short list and maybe a picture doesn't need a page of its own. It can send
+`SYSTEM_text` with `"format": "markdown"`, or put a `markdown` part on a page:
+
+```json
+{"template": "SYSTEM_text", "data": {"title": "Shopping", "text": "- milk\n- **bread**", "format": "markdown"}}
+{"type": "markdown", "text": "## {{title}}\n\n{{body}}"}
+```
+
+A client that doesn't know `format` shows the text as it is, and markdown reads fine that way, so nothing breaks.
+
+What is drawn: headings (`#` and underlined), paragraphs, **bold**, *italic*, ~~struck~~, `code` and code blocks,
+lists (bullets and numbers, nested), quotes, a line across (`---`), tables (with `:--:` alignment), links and
+pictures. That is all.
+
+It is safe to show text from anywhere:
+
+- **No HTML, ever.** The text is built as elements and plain text, never read as HTML, so `<b>` or `<script>` shows
+  as the letters it is.
+- **Links** go to `http(s)://` and `mailto:` only, and open outside the screen; any other link is plain text.
+- **Pictures** follow GUI-1's rule: `http(s)://` or `data:image/`. Any other picture shows its alt text, and the
+  skill is told (a fault).

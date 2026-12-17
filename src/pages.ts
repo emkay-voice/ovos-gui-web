@@ -6,6 +6,7 @@
  */
 import type { Json } from './gui1/frames';
 import { h, imageSrc, page as section, type Template, type TemplateContext } from './templates';
+import { markdown } from './markdown';
 
 export const PAGE_FORMAT = 'ovos-page/1';
 
@@ -65,6 +66,8 @@ const children = (n: PageNode, scope: Scope, ctx: TemplateContext) => (Array.isA
 const BLOCKS: Record<string, Block> = {
   heading: (n, s) => h('h1', {}, str(n.text, s)),
   text: (n, s) => h('p', { class: `body${n.muted ? ' muted' : ''}${n.size === 'large' ? ' large' : ''}` }, str(n.text, s)),
+  /** Markdown, bound first: `{"type": "markdown", "text": "# {{title}}\n\n- …"}` (markdown.ts – never read as HTML). */
+  markdown: (n, s, ctx) => markdown(str(n.text, s), ctx),
   big: (n, s) => h('span', { class: 'big' }, str(n.text, s)),
   image: (n, s, ctx) => {
     const src = imageSrc(bind(n.src, s), ctx, 'src');

@@ -7,6 +7,7 @@
 import type { Json } from './gui1/frames';
 import { SKILL_PAGES } from './skills';
 import { checkPage, renderPage } from './pages';
+import { markdown } from './markdown';
 
 export interface TemplateContext {
   /** Sends a page event as a GUI-1 `interaction` frame in this namespace. */
@@ -173,7 +174,12 @@ export const TEMPLATES: Record<string, Template> = {
   SYSTEM_error: (d, ctx) =>
     page('error', h('div', { class: 'mark bad', 'aria-hidden': 'true' }, '!'), h('h1', {}, text(d, 'label', ctx, true) ?? 'Something went wrong'), text(d, 'detail', ctx) && h('p', {}, text(d, 'detail', ctx)!)),
 
-  SYSTEM_text: (d, ctx) => page('text', title(d, ctx), h('p', { class: 'body' }, text(d, 'text', ctx, true) ?? '')),
+  /** `"format": "markdown"`: headings, lists, tables … drawn safely (markdown.ts); any other format is plain text. */
+  SYSTEM_text: (d, ctx) => {
+    const body = text(d, 'text', ctx, true) ?? '';
+    const md = d.format === 'markdown';
+    return page(md ? 'text markdown' : 'text', title(d, ctx), md ? markdown(body, ctx) : h('p', { class: 'body' }, body));
+  },
 
   SYSTEM_image: (d, ctx) => {
     const src = imageSrc(d.image, ctx);

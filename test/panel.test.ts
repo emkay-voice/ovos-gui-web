@@ -65,6 +65,28 @@ describe('a described page on the screen', () => {
     expect(d.el.querySelector('.cp-msg')?.textContent).toBe('Done.');
   });
 
+  it('a host does a button itself in the tap (full screen needs the tap), and then nothing goes to the panel', async () => {
+    const { client, asked } = fake();
+    const seen: string[] = [];
+    const d = drawPanelPage(
+      client,
+      page([{ type: 'actions', ref: 'b0', actions: [
+        { ref: 'b0.a0', label: 'x.full', send: 'emkay.screen.full', data: { on: true } },
+        { ref: 'b0.a1', label: 'x.test', send: 'emkay.sound.test' },
+      ] }]),
+      { lang: 'en', onTap: (send, sent) => { seen.push(`${send} ${JSON.stringify(sent.data ?? null)}`); return send === 'emkay.screen.full'; } },
+    );
+    const [full, test] = [...d.el.querySelectorAll('button')] as HTMLButtonElement[];
+    full.click();
+    expect(seen).toEqual(['emkay.screen.full {"on":true}']); // in the click, not after an answer
+    await flush();
+    expect(asked).toEqual([]);
+    expect(d.el.querySelector('.cp-msg')?.textContent).toBe('Done.');
+    test.click();
+    await flush();
+    expect(asked.map((a) => (a.body as { ref: string }).ref)).toEqual(['b0.a1']);
+  });
+
   it('asks on the page before an action that says confirm – and a word to type for what can’t be undone', async () => {
     const { client, asked } = fake();
     const d = drawPanelPage(

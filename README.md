@@ -136,6 +136,8 @@ The raw results are in `docs/measure-*.json`.
   skill's data with `{{key}}`, so it runs no code. A skill ships `gui/web/<Page>.json` (the host hands it over with
   `pageSource`), or sends it in its data as `SYSTEM_page`. A skill's own page comes before the ones this client
   brings. [docs/PAGES.md](https://github.com/emkay-voice/ovos-gui-web/blob/main/docs/PAGES.md) describes it.
+- **Markdown** (`src/markdown.ts`, issue #2). `SYSTEM_text` with `"format": "markdown"`, or a `markdown` part on a
+  page: headings, lists, tables, code, links and pictures – a safe part of it, built as elements, never read as HTML.
 - **Speech bubbles** (`src/speech.ts`). When no skill shows a page, what is said is written in a speech bubble from
   the face – its tail at the badge in the corner on a narrow screen, at the face beside it on a wide one. A line
   appears when its audio starts and its words come in over its visemes, never ahead of the speech, so a joke's
@@ -230,6 +232,9 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
 - **Nothing asks the browser for a dialog**: a confirmation is asked on the page, and a word to type for what can't
   be undone. What a skill answers is shown as text, never as HTML.
 - **A change that needs the token** says so, and `onLocked` lets the host offer to unlock.
+- **A button the host does itself**: `onTap(send, {key, data})` is called in the tap, before anything goes to the
+  panel. The browser allows some things only in a tap – full screen, installing as an app, asking for the
+  microphone – and an answer back over the panel and the bus could come too late. Return `true` and nothing is sent.
 - `?panel=demo` shows the menu and two pages (the system plugin's and the jam band's) with a panel made up in the
   page.
 
