@@ -1,0 +1,96 @@
+/* A control panel page (controlpanel.json) and the panel's menu, in the screen's look. Scoped to .cp-page and
+   .cp-menu; inside the display they take its colours, outside it (a host's own window) the same ones. */
+.cp-page, .cp-menu {
+  --cp-bg: var(--bg, #000); --cp-ink: var(--ink, #f5f5f5); --cp-muted: var(--muted, #a9b4c2); --cp-card: var(--card, #141b24);
+  --cp-line: var(--line, #2c3846); --cp-accent: var(--accent, #1e9bff); --cp-ok: var(--ok, #3ccf7a); --cp-bad: var(--bad, #ff6b5e);
+  color-scheme: dark; color: var(--cp-ink); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  display: flex; flex-direction: column; gap: 14px; text-align: left; font-size: clamp(16px, 2.4cqmin, 20px); line-height: 1.4;
+}
+.cp-page h1, .cp-menu h1 { font-size: 1.6em; margin: 0 0 4px; font-weight: 650; }
+.cp-page h2, .cp-menu h2 { font-size: 1em; margin: 0 0 10px; font-weight: 650; color: var(--cp-ink); }
+.cp-page p { margin: 0 0 8px; }
+.cp-page .hint, .cp-page .cp-meta { color: var(--cp-muted); }
+.cp-page .card { background: var(--cp-card); border: 1px solid var(--cp-line); border-radius: 20px; padding: 18px 20px; }
+.cp-page .card[hidden], .cp-page [hidden] { display: none !important; }
+
+/* buttons: round, big enough for a finger */
+.cp-page button { font: inherit; color: var(--cp-ink); background: var(--cp-accent); border: 0; border-radius: 999px; padding: 10px 20px; min-height: 44px; cursor: pointer; }
+.cp-page button.secondary { background: transparent; border: 2px solid var(--cp-line); }
+.cp-page button.danger { background: var(--cp-bad); color: #fff; }
+.cp-page button.linklike { background: none; border: 0; padding: 0; min-height: 0; color: var(--cp-accent); text-decoration: underline; }
+.cp-page button:disabled { opacity: .5; cursor: default; }
+.cp-page .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* what happened, under a part */
+.cp-page .cp-msg { margin: 10px 0 0; color: var(--cp-ok); }
+.cp-page .cp-msg.bad { color: var(--cp-bad); }
+
+/* asked on the page instead of a dialog */
+.cp-page .cp-ask { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 2px solid var(--cp-accent); border-radius: 16px; }
+.cp-page .cp-ask-q { margin: 0; font-weight: 600; }
+
+/* status rows */
+.cp-page .cp-rows { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 8px; }
+.cp-page .cp-rows dt { color: var(--cp-muted); }
+.cp-page .cp-rows dd { margin: 0; overflow-wrap: anywhere; }
+.cp-page .cp-rows .cp-note { grid-column: 1 / -1; color: var(--cp-muted); }
+
+/* lists */
+.cp-page .cp-list-holder { display: flex; flex-direction: column; gap: 14px; }
+.cp-page .cp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cp-page .cp-list > li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--cp-line); }
+.cp-page .cp-list > li:first-child { border-top: 0; }
+.cp-page .cp-list > li.empty { color: var(--cp-muted); }
+.cp-page .cp-title { font-weight: 600; flex: 1 1 auto; overflow-wrap: anywhere; }
+.cp-page .cp-text { flex-basis: 100%; color: var(--cp-ink); }
+.cp-page .cp-meta { flex-basis: 100%; font-size: .85em; }
+.cp-page .cp-list > li > .row { flex-basis: 100%; }
+.cp-page .cp-with-picture { flex-wrap: nowrap !important; align-items: flex-start !important; }
+.cp-page .cp-picture { width: 56px; height: 56px; flex: none; border-radius: 12px; object-fit: cover; }
+.cp-page .cp-row-body { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; flex: 1; min-width: 0; }
+.cp-page .cp-filter select { margin-left: 6px; }
+
+/* tabs (a choice) */
+.cp-page .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.cp-page .tabs button { background: transparent; border: 2px solid var(--cp-line); }
+.cp-page .tabs button[aria-pressed='true'] { background: var(--cp-accent); border-color: var(--cp-accent); }
+
+/* steps */
+.cp-page .cp-steps { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 6px; }
+
+/* forms */
+.cp-page .cp-field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; }
+.cp-page .cp-field.check { flex-direction: row; align-items: center; gap: 10px; }
+.cp-page input:not([type='checkbox']):not([type='range']):not([type='file']), .cp-page select, .cp-page textarea {
+  font: inherit; color: var(--cp-ink); background: var(--cp-bg); border: 2px solid var(--cp-line); border-radius: 12px; padding: 10px 12px; min-height: 44px; box-sizing: border-box; width: 100%;
+}
+.cp-page input:focus-visible, .cp-page select:focus-visible, .cp-page textarea:focus-visible, .cp-page button:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 2px; }
+.cp-page input[type='checkbox'] { width: 26px; height: 26px; accent-color: var(--cp-accent); }
+.cp-page .cp-range { display: flex; align-items: center; gap: 12px; }
+.cp-page .cp-range input { flex: 1; accent-color: var(--cp-accent); }
+.cp-page .cp-file input { color: var(--cp-muted); }
+
+/* a QR code, light so a camera reads it */
+.cp-page .cp-qr { margin-top: 12px; }
+.cp-page .cp-qr canvas { display: block; width: min(240px, 100%); height: auto; border-radius: 12px; }
+
+/* advanced: folded away at the foot */
+.cp-page details.cp-advanced > summary, .cp-menu details.cp-more > summary { cursor: pointer; color: var(--cp-muted); padding: 8px 0; }
+.cp-page details.cp-advanced[open] { display: flex; flex-direction: column; gap: 14px; }
+
+.cp-page .badge { font-size: .8em; padding: 2px 10px; border-radius: 999px; background: var(--cp-ok); color: #000; }
+.cp-page ul.plain { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+
+/* the menu: groups of tiles, the page's icon as a mask in the menu's colour */
+.cp-menu .cp-group { display: flex; flex-direction: column; }
+.cp-menu .cp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 44%), 1fr)); gap: 10px; }
+.cp-menu .cp-tile { font: inherit; color: var(--cp-ink); background: var(--cp-card); border: 1px solid var(--cp-line); border-radius: 18px; padding: 14px 12px; min-height: 92px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+.cp-menu .cp-tile:hover, .cp-menu .cp-tile:focus-visible { border-color: var(--cp-accent); outline: none; }
+.cp-menu .cp-icon { width: 30px; height: 30px; background: var(--cp-ink); -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+.cp-menu .cp-icon.none { background: none; -webkit-mask: none; mask: none; border: 2px solid var(--cp-line); border-radius: 8px; width: 24px; height: 24px; }
+.cp-menu .cp-name { font-weight: 600; overflow-wrap: anywhere; }
+.cp-menu .cp-from { font-size: .8em; color: var(--cp-muted); }
+.cp-menu details.cp-more[open] { display: flex; flex-direction: column; gap: 14px; }
+/* a row's name as a text box, with its button beside it */
+.cp-page .cp-list li .row > input[type='text'] { flex: 1 1 140px; width: auto; min-width: 0; }

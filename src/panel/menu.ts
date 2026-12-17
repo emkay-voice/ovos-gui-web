@@ -1,0 +1,114 @@
+/**
+ * The panel's menu on the screen: its groups and pages, as the panel orders them (webui.pages / webui.groups),
+ * pinned ones first, the advanced groups folded under one heading. A page drawn from a controlpanel.json opens on the
+ * screen (openPanelPage); any other page is the host's to open (the panel itself, in a frame) – the screen knows
+ * nothing of a page it can't draw.
+ */
+import { type PanelClient, type PanelNav, type PanelNavPage } from './client';
+import { COMMON, drawPanelPage, type DrawnPage } from './draw';
+
+export interface MenuOptions {
+  lang: string;
+  /** A page was chosen. */
+  onOpen: (page: PanelNavPage) => void;
+  /** The heading over the menu (a host's own name for it). */
+  title?: string;
+}
+
+const MENU_WORDS: Record<string, string> = { 'nav.advanced': 'Advanced', 'nav.pinned': 'Pinned' };
+
+/** The menu, read from the panel and drawn. */
+export async function drawPanelMenu(client: PanelClient, opts: MenuOptions): Promise<HTMLElement> {
+  const [nav, strings] = await Promise.all([client.nav(), client.strings(opts.lang)]);
+  return menuOf(client, nav, strings, opts);
+}
+
+/** The menu from a nav the host already has. */
+export function menuOf(client: PanelClient, nav: PanelNav, strings: Record<string, string>, opts: MenuOptions): HTMLElement {
+  const t = (key: string | undefined, fallback = '') => (key && (strings[key] ?? MENU_WORDS[key])) || fallback || key || '';
+  const root = document.createElement('nav');
+  root.className = 'cp-menu';
+  if (opts.title) {
+    const h = document.createElement('h1');
+    h.textContent = opts.title;
+    root.append(h);
+  }
+  const tile = (p: PanelNavPage) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cp-tile';
+    b.dataset.page = p.id;
+    const icon = document.createElement('span');
+    icon.className = 'cp-icon';
+    if (p.icon) icon.style.setProperty('--icon', `url("${client.url(String(p.icon).replace(/^\//, "")).replace(/"/g, '%22')}")`);
+    else icon.classList.add('none');
+    const name = document.createElement('span');
+    name.className = 'cp-name';
+    name.textContent = t(p.key, p.label ?? p.id);
+    b.append(icon, name);
+    if (p.from) {
+      const from = document.createElement('span');
+      from.className = 'cp-from';
+      from.textContent = p.from;
+      b.append(from);
+    }
+    b.addEventListener('click', () => opts.onOpen(p));
+    return b;
+  };
+  const groupEl = (heading: string, pages: PanelNavPage[]) => {
+    const g = document.createElement('section');
+    g.className = 'cp-group';
+    const h = document.createElement('h2');
+    h.textContent = heading;
+    const grid = document.createElement('div');
+    grid.className = 'cp-tiles';
+    for (const p of pages) grid.append(tile(p));
+    g.append(h, grid);
+    return g;
+  };
+  const byId = new Map(nav.pages.map((p) => [p.id, p]));
+  const pinned = (nav.pinned ?? []).map((id) => byId.get(id)).filter((p): p is PanelNavPage => !!p);
+  if (pinned.length) root.append(groupEl(t('nav.pinned', 'Pinned'), pinned));
+  let more: HTMLDetailsElement | null = null;
+  for (const g of nav.groups) {
+    const pages = nav.pages.filter((p) => p.group === g.id);
+    if (!pages.length) continue;
+    const el = groupEl(t(g.key ?? `nav.group.${g.id}`, g.label ?? g.id), pages);
+    if (g.level === 'advanced') {
+      if (!more) {
+        more = document.createElement('details');
+        more.className = 'cp-more';
+        const s = document.createElement('summary');
+        s.textContent = t('nav.advanced', 'Advanced');
+        more.append(s);
+      }
+      more.append(el);
+    } else root.append(el);
+  }
+  if (more) root.append(more);
+  return root;
+}
+
+/**
+ * A described page, read and drawn: false when the page is not drawn from a controlpanel.json (the host opens it its
+ * own way). `onLocked`: a change needed the token.
+ */
+export async function openPanelPage(client: PanelClient, id: string, opts: { lang: string; onLocked?: () => void }): Promise<DrawnPage | false> {
+  let got;
+  try {
+    got = await client.page(id, opts.lang.split(/[-_]/)[0] || 'en');
+  } catch {
+    return false;
+  }
+  if (!got?.page?.blocks) return false;
+  const common = { ...COMMON, ...(await client.strings(opts.lang)) };
+  const drawn = drawPanelPage(client, got, { lang: opts.lang, common, onLocked: opts.onLocked });
+  const t = (l: unknown) => (typeof l === 'string' ? (got.strings?.[l] ?? common[l] ?? got.page.en?.[l] ?? l) : l && typeof l === 'object' ? String((l as { key: string }).key) : '');
+  const heading = got.page.heading ?? got.page.title;
+  if (heading) {
+    const h = document.createElement('h1');
+    h.textContent = typeof heading === 'string' ? t(heading) : t((heading as { key: string }).key);
+    drawn.el.prepend(h);
+  }
+  return drawn;
+}

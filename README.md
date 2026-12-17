@@ -207,6 +207,32 @@ for too). When the room is dark (`ovos.face.dark` {dark: true} on the bus, from 
 night; {dark: false} undoes it) a resting face falls fast asleep: eyes shut and a slow Zzz where the mouth is, until it
 is spoken to. OVOS' own sleep (`recognizer_loop:sleep`, naptime) looks the same.
 
+## The control panel's pages on the screen
+
+The pages a skill or plugin describes for [ovos-control-panel](https://github.com/OpenVoiceOS/ovos-control-panel)
+(`controlpanel.json`, format 1) are data, so the screen can draw them too, in its own look – the same blocks (text,
+status, list, actions, form, choice, upload, module, qr, provider), the same requests and the same rules as the
+panel's own page, through the panel's API ([for other user interfaces](https://github.com/OpenVoiceOS/ovos-control-panel/blob/main/docs/for-other-uis.md)).
+A host's own menus and windows can be such pages too: a distribution adds its settings as pages, and the screen draws
+them without knowing whose they are.
+
+```js
+import { httpPanel, drawPanelMenu, openPanelPage } from './ovos-gui-web.js';
+const panel = httpPanel('panel/', { token: () => localStorage.getItem('token') });
+const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
+  const page = await openPanelPage(panel, p.id, { lang: 'da-DK', onLocked: unlock });
+  page ? show(page.el) : openThePanelItself(p.path);   // a page not described is the host's to open
+} });
+```
+
+- **The menu** is the panel's: its groups and order (`webui.pages`, `webui.groups`), pinned pages first, the advanced
+  groups folded. It is read from `/api/nav`, or from the menu every page of the panel carries.
+- **Nothing asks the browser for a dialog**: a confirmation is asked on the page, and a word to type for what can't
+  be undone. What a skill answers is shown as text, never as HTML.
+- **A change that needs the token** says so, and `onLocked` lets the host offer to unlock.
+- `?panel=demo` shows the menu and two pages (the system plugin's and the jam band's) with a panel made up in the
+  page.
+
 ## Run it
 
 ```sh

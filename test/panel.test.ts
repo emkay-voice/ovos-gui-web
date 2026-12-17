@@ -1,0 +1,185 @@
+import { describe, expect, it, vi } from 'vitest';
+import { type PanelClient, PanelError, type PanelPage } from '../src/panel/client';
+import { drawPanelPage } from '../src/panel/draw';
+import { menuOf } from '../src/panel/menu';
+
+/** A panel that answers from a table, and keeps what it was asked. */
+function fake(answers: Record<string, unknown> = {}) {
+  const asked: { how: string; path: string; body?: unknown }[] = [];
+  const reply = (key: string) => {
+    const a = answers[key];
+    if (a instanceof Error) return Promise.reject(a);
+    return Promise.resolve(a ?? {});
+  };
+  const client: PanelClient = {
+    page: vi.fn(),
+    post: (_id, path, body) => {
+      asked.push({ how: 'post', path, body });
+      const ref = (body as { ref?: string })?.ref ?? '';
+      return reply(`${path} ${ref}`);
+    },
+    get: (_id, path) => {
+      asked.push({ how: 'get', path });
+      return reply(path.split('&')[0]);
+    },
+    upload: () => Promise.resolve({}),
+    download: () => Promise.resolve({ blob: new Blob(['x']), name: 'x.mid' }),
+    nav: () => Promise.resolve({ groups: [], pages: [] }),
+    strings: () => Promise.resolve({}),
+    url: (p) => `/panel/${p}`,
+  };
+  return { client, asked };
+}
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+function page(blocks: PanelPage['page']['blocks'], en: Record<string, string> = {}): PanelPage {
+  return { page: { id: 'jamband', blocks, en }, strings: { 'jamband.intro': 'Spil med' } };
+}
+
+describe('a described page on the screen', () => {
+  it('text in the reader’s language, then English, then the key; steps numbered', () => {
+    const { client } = fake();
+    const d = drawPanelPage(client, page([{ type: 'text', ref: 'b0', text: 'jamband.intro' }, { type: 'text', ref: 'b1', steps: ['jamband.s1', { key: 'jamband.s2', en: 'Two' }] }], { 'jamband.s1': 'One' }), { lang: 'da-DK' });
+    expect(d.el.textContent).toContain('Spil med');
+    expect([...d.el.querySelectorAll('.cp-steps li')].map((l) => l.textContent)).toEqual(['One', 'Two']);
+  });
+
+  it('a list asks its query, fills its templates, and a row’s action sends the row’s key', async () => {
+    const { client, asked } = fake({
+      '/query b1': { jams: [{ id: 'j1', name: 'Blues', saved: 0, style: 'blues' }, { id: 'j2', name: '<b>x</b>' }] },
+    });
+    const d = drawPanelPage(
+      client,
+      page([{ type: 'list', ref: 'b1', items: 'jams', title: '{name}', meta: 'jamband.meta', actions: [{ ref: 'b1.a0', label: 'common.play', send: 'ovos.jamband.jams.play' }] }], { 'jamband.meta': 'a {style@jamband.style} jam' }),
+      { lang: 'en-US', common: { 'jamband.style.blues': 'blues' } },
+    );
+    await flush();
+    const rows = [...d.el.querySelectorAll('.cp-list li')];
+    expect(rows.map((r) => r.querySelector('.cp-title')?.textContent)).toEqual(['Blues', '<b>x</b>']);
+    expect(d.el.querySelector('b')).toBeNull(); // an answer is text, never HTML
+    expect(rows[0].querySelector('.cp-meta')?.textContent).toBe('a blues jam');
+    (rows[0].querySelector('button') as HTMLButtonElement).click();
+    await flush();
+    expect(asked.find((a) => a.path === '/act')).toEqual({ how: 'post', path: '/act', body: { ref: 'b1.a0', key: 'j1', params: {} } });
+    expect(d.el.querySelector('.cp-msg')?.textContent).toBe('Done.');
+  });
+
+  it('asks on the page before an action that says confirm – and a word to type for what can’t be undone', async () => {
+    const { client, asked } = fake();
+    const d = drawPanelPage(
+      client,
+      page([{ type: 'actions', ref: 'b0', actions: [{ ref: 'b0.a0', label: 'x.wipe', send: 'ovos.x.reset', confirm: 'x.sure', confirm_text: 'RESET' }] }], { 'x.wipe': 'Wipe', 'x.sure': 'Type RESET' }),
+      { lang: 'en' },
+    );
+    document.body.append(d.el);
+    const wipe = d.el.querySelector('button') as HTMLButtonElement;
+    expect(wipe.className).toBe('danger');
+    wipe.click();
+    const ask = d.el.querySelector('.cp-ask') as HTMLElement;
+    expect(ask.textContent).toContain('Type RESET');
+    (ask.querySelector('input') as HTMLInputElement).value = 'nope';
+    (ask.querySelector('button') as HTMLButtonElement).click();
+    await flush();
+    expect(asked).toEqual([]);
+    expect(d.el.querySelector('.cp-msg')?.textContent).toContain('did not match');
+    wipe.click();
+    (d.el.querySelector('.cp-ask input') as HTMLInputElement).value = 'RESET';
+    (d.el.querySelector('.cp-ask button') as HTMLButtonElement).click();
+    await flush();
+    expect(asked[0].path).toBe('/act');
+    d.el.remove();
+  });
+
+  it('a form reads its values, shows a field for one value of another, and saves only what is filled', async () => {
+    const { client, asked } = fake({ '/form?ref=b2.form': { values: { synth: 'port', port: 'Out 1', pw: { set: true }, loud: 0.5 } } });
+    const d = drawPanelPage(
+      client,
+      page([
+        {
+          type: 'form',
+          ref: 'b2',
+          fields: [
+            { name: 'synth', type: 'select', label: 'x.synth', options: [{ value: 'builtin', label: 'x.b' }, { value: 'port', label: 'x.p' }] },
+            { name: 'port', label: 'x.port', show_when: { field: 'synth', value: 'port' }, required: true },
+            { name: 'pw', type: 'password', label: 'x.pw' },
+            { name: 'loud', type: 'slider', min: 0, max: 1, step: 0.1, label: 'x.loud' },
+          ],
+          save: { config: 'PHAL.x' },
+        },
+      ]),
+      { lang: 'en' },
+    );
+    await flush();
+    const port = d.el.querySelectorAll('.cp-field')[1] as HTMLElement;
+    expect(port.hidden).toBe(false);
+    expect((d.el.querySelector('input[type=password]') as HTMLInputElement).placeholder).toContain('password is set');
+    expect(d.el.querySelector('output')?.textContent).toBe('50 %');
+    const sel = d.el.querySelector('select') as HTMLSelectElement;
+    sel.value = 'builtin';
+    sel.dispatchEvent(new Event('change'));
+    expect(port.hidden).toBe(true);
+    (d.el.querySelector('.row button') as HTMLButtonElement).click();
+    await flush();
+    expect(asked.at(-1)).toEqual({ how: 'post', path: '/form', body: { ref: 'b2.form', values: { synth: 'builtin', port: 'Out 1', loud: 0.5 } } });
+  });
+
+  it('a locked change says so, and the host hears it', async () => {
+    const onLocked = vi.fn();
+    const { client } = fake({ '/act b0.a0': new PanelError(403, 'token') });
+    const d = drawPanelPage(client, page([{ type: 'actions', ref: 'b0', actions: [{ ref: 'b0.a0', label: 'x', send: 'ovos.x.go' }] }]), { lang: 'en', onLocked });
+    (d.el.querySelector('button') as HTMLButtonElement).click();
+    await flush();
+    expect(onLocked).toHaveBeenCalled();
+    expect(d.el.querySelector('.cp-msg')?.textContent).toContain('locked');
+  });
+
+  it('a status shown only for a state, a choice sent with every query, advanced folded, an unknown block said', async () => {
+    const { client, asked } = fake({ '/query b1': { playing: true, title: 'Song' } });
+    const d = drawPanelPage(
+      client,
+      page([
+        { type: 'choice', ref: 'b0', param: 'period', options: [{ value: 'today', label: 'x.t' }, { value: 'week', label: 'x.w' }] },
+        { type: 'status', ref: 'b1', query: 'ovos.x.now', show: 'playing', rows: [{ label: 'x.title', value: '{title}' }] },
+        { type: 'hologram', ref: 'b2' },
+        { type: 'text', ref: 'b3', text: 'x.more', advanced: true },
+      ]),
+      { lang: 'en' },
+    );
+    await flush();
+    expect((d.el.querySelector('.card') as HTMLElement).hidden).toBe(false);
+    expect(d.el.querySelector('dd')?.textContent).toBe('Song');
+    expect(d.el.textContent).toContain('needs a newer version');
+    expect(d.el.querySelector('details.cp-advanced')?.textContent).toContain('x.more');
+    (d.el.querySelectorAll('.tabs button')[1] as HTMLButtonElement).click();
+    await flush();
+    expect(asked.at(-1)).toEqual({ how: 'post', path: '/query', body: { ref: 'b1', params: { period: 'week' } } });
+    d.stop();
+  });
+});
+
+describe('the panel’s menu', () => {
+  it('groups in order with their names, pinned first, advanced folded, a tap opens', () => {
+    const { client } = fake();
+    const onOpen = vi.fn();
+    const nav = {
+      groups: [
+        { id: 'music', key: 'nav.group.music', label: 'Music', level: 'everyday' },
+        { id: 'device', key: 'nav.group.device', label: 'Device', level: 'advanced' },
+        { id: 'empty', label: 'Empty' },
+      ],
+      pages: [
+        { id: 'jamband', path: '/jamband', key: 'jamband.title', label: 'Jam band', group: 'music', icon: '/pages/jamband/icon.svg' },
+        { id: 'sound', path: '/sound', key: 'nav.sound', label: 'Sound', group: 'device' },
+      ],
+      pinned: ['sound'],
+    };
+    const m = menuOf(client, nav, { 'nav.group.music': 'Musik', 'jamband.title': 'Jamband' }, { lang: 'da', onOpen });
+    const headings = [...m.querySelectorAll('h2')].map((h) => h.textContent);
+    expect(headings).toEqual(['Pinned', 'Musik', 'Device']);
+    expect(m.querySelector('details.cp-more')?.textContent).toContain('Sound');
+    expect((m.querySelector('[data-page=jamband] .cp-icon') as HTMLElement).style.getPropertyValue('--icon')).toContain('/panel/pages/jamband/icon.svg');
+    (m.querySelector('.cp-group:nth-of-type(2) [data-page=jamband]') as HTMLButtonElement).click();
+    expect(onOpen).toHaveBeenCalledWith(nav.pages[0]);
+  });
+});

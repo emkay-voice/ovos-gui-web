@@ -16,6 +16,17 @@ import { legacyOverNetwork } from './gui1/legacy';
 import { bundledFaces } from './face/packs';
 
 const params = new URLSearchParams(location.search);
+
+// ?panel=demo: the control panel's menu and described pages on the screen (#7), with a panel made up here
+if (params.get('panel') === 'demo') {
+  void Promise.all([import('./panel/demo'), import('./panel/panel.css')]).then(([m]) => {
+    document.body.classList.add('panel-demo');
+    const root = document.createElement('main');
+    root.className = 'panel-demo-root';
+    document.body.append(root);
+    void m.runPanelDemo(root, params.get('lang') ?? 'en');
+  });
+}
 const bus = params.get('bus');
 const legacy = params.get('legacy');
 const face = params.get('face') ?? 'emkay';

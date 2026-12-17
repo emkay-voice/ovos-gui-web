@@ -1,0 +1,149 @@
+/**
+ * The control panel's described pages (controlpanel.json), drawn on the screen (issue #7): the panel has found,
+ * checked and translated them; this asks it over its HTTP API (docs/for-other-uis.md in ovos-control-panel). The host
+ * says where the panel is and how to sign in – the screen never learns more than the token it is handed.
+ */
+
+export interface PanelNavGroup {
+  id: string;
+  key?: string;
+  label?: string;
+  order?: number;
+  level?: 'everyday' | 'advanced' | string;
+}
+
+export interface PanelNavPage {
+  id: string;
+  path: string;
+  key?: string;
+  label?: string;
+  group: string;
+  icon?: string | null;
+  package?: string;
+  from?: string;
+}
+
+export interface PanelNav {
+  groups: PanelNavGroup[];
+  pages: PanelNavPage[];
+  pinned?: string[];
+}
+
+/** A described page as /api/cp/<id>/page gives it. */
+export interface PanelPage {
+  lang?: string;
+  page: { id: string; blocks: PanelBlock[]; en?: Record<string, string>; title?: Label; heading?: Label };
+  strings?: Record<string, string>;
+}
+
+export type Label = string | { key: string; en?: string; label?: string };
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type PanelBlock = { type: string; ref?: string; heading?: Label; advanced?: boolean } & Record<string, any>;
+
+/** An answer the panel refused: its HTTP status and its `detail`. */
+export class PanelError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+  /** It needs the access token (the settings are locked). */
+  get locked(): boolean {
+    return this.status === 401 || this.status === 403;
+  }
+}
+
+/** How the screen reaches the panel: by default over HTTP (httpPanel), or the host's own way. */
+export interface PanelClient {
+  /** A described page, checked and translated. */
+  page(id: string, lang: string): Promise<PanelPage>;
+  /** POST /api/cp/<id><path> with a JSON body. */
+  post(id: string, path: string, body: unknown): Promise<unknown>;
+  /** GET /api/cp/<id><path> (path with its query). */
+  get(id: string, path: string): Promise<unknown>;
+  /** POST /api/cp/<id>/upload, multipart. */
+  upload(id: string, form: FormData): Promise<unknown>;
+  /** A download: the file and its name. */
+  download(id: string, ref: string, key: string, locked: boolean): Promise<{ blob: Blob; name: string }>;
+  /** The menu: the groups that have pages, and the pages, in order. */
+  nav(): Promise<PanelNav>;
+  /** The panel's own words and the pages' in a language (with English under them). */
+  strings(lang: string): Promise<Record<string, string>>;
+  /** An address under the panel (a page's pictures, a menu icon, the QR library). */
+  url(path: string): string;
+}
+
+export interface HttpPanelOptions {
+  /** The access token, asked for at each request (it may be set, or cleared, while the screen runs). */
+  token?: () => string | null | undefined;
+  fetch?: typeof fetch;
+}
+
+/** The panel at `base` ('panel/', 'http://device:9000/'), over its HTTP API. */
+export function httpPanel(base: string, opts: HttpPanelOptions = {}): PanelClient {
+  const root = base.endsWith('/') ? base : `${base}/`;
+  const go = opts.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
+  const url = (path: string) => root + path.replace(/^\//, '');
+  const headers = (json: boolean): Record<string, string> => {
+    const out: Record<string, string> = {};
+    const token = opts.token?.();
+    if (token) out.Authorization = `Bearer ${token}`;
+    if (json) out['Content-Type'] = 'application/json';
+    return out;
+  };
+  const answer = async (r: Response): Promise<unknown> => {
+    let data: unknown = null;
+    try {
+      data = await r.json();
+    } catch {
+      /* no body */
+    }
+    if (!r.ok) {
+      const d = (data as { detail?: unknown } | null)?.detail;
+      throw new PanelError(r.status, typeof d === 'string' ? d : r.statusText || String(r.status));
+    }
+    return data;
+  };
+  const cp = (id: string, path: string) => url(`api/cp/${encodeURIComponent(id)}${path}`);
+  let navCache: Promise<PanelNav> | null = null;
+  const strCache = new Map<string, Promise<Record<string, string>>>();
+  return {
+    url,
+    page: (id, lang) => go(cp(id, `/page?lang=${encodeURIComponent(lang)}`), { headers: headers(false) }).then(answer) as Promise<PanelPage>,
+    post: (id, path, body) => go(cp(id, path), { method: 'POST', headers: headers(true), body: JSON.stringify(body ?? {}) }).then(answer),
+    get: (id, path) => go(cp(id, path), { headers: headers(false) }).then(answer),
+    upload: (id, form) => go(cp(id, '/upload'), { method: 'POST', headers: headers(false), body: form }).then(answer),
+    async download(id, ref, key, locked) {
+      const r = await go(cp(id, `${locked ? '/download-locked' : '/download'}?ref=${encodeURIComponent(ref)}&key=${encodeURIComponent(key)}`), { headers: headers(false) });
+      if (!r.ok) await answer(r);
+      const name = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(r.headers.get('content-disposition') ?? '')?.[1];
+      return { blob: await r.blob(), name: name ? decodeURIComponent(name) : 'download' };
+    },
+    nav() {
+      // /api/nav where the panel has it; else the menu every page of the panel carries (#ovos-nav)
+      navCache ??= go(url('api/nav'), { headers: headers(false) })
+        .then((r) => (r.ok ? (r.json() as Promise<PanelNav>) : Promise.reject(new Error(String(r.status)))))
+        .catch(async () => {
+          const html = await (await go(url(''), { headers: headers(false) })).text();
+          const m = /<script[^>]*id="ovos-nav"[^>]*>([\s\S]*?)<\/script>/.exec(html);
+          if (!m) throw new PanelError(404, 'the panel has no menu');
+          return JSON.parse(m[1]) as PanelNav;
+        });
+      navCache.catch(() => (navCache = null));
+      return navCache;
+    },
+    strings(lang) {
+      const short = lang.toLowerCase().split(/[-_]/)[0] || 'en';
+      let s = strCache.get(short);
+      if (!s) {
+        s = go(url(`static/i18n/${short}.json`))
+          .then((r) => (r.ok ? (r.json() as Promise<Record<string, string>>) : {}))
+          .catch(() => ({}));
+        strCache.set(short, s);
+      }
+      return s;
+    },
+  };
+}
