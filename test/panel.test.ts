@@ -146,6 +146,18 @@ describe('a described page on the screen', () => {
     expect(asked.at(-1)).toEqual({ how: 'post', path: '/form', body: { ref: 'b2.form', values: { synth: 'builtin', port: 'Out 1', loud: 0.5 } } });
   });
 
+  it('a time field is the browser’s time picker, and its value is sent as it is', async () => {
+    const { client, asked } = fake({ '/form?ref=b0.form': { values: { from: '22:00' } } });
+    const d = drawPanelPage(client, page([{ type: 'form', ref: 'b0', fields: [{ name: 'from', type: 'time', label: 'x.from' }], save: { send: 'ovos.x.save' } }]), { lang: 'en' });
+    await flush();
+    const t = d.el.querySelector('input[type=time]') as HTMLInputElement;
+    expect(t.value).toBe('22:00');
+    t.value = '21:30';
+    (d.el.querySelector('.row button') as HTMLButtonElement).click();
+    await flush();
+    expect(asked.at(-1)).toEqual({ how: 'post', path: '/form', body: { ref: 'b0.form', values: { from: '21:30' } } });
+  });
+
   it('a locked change says so, and the host hears it', async () => {
     const onLocked = vi.fn();
     const { client } = fake({ '/act b0.a0': new PanelError(403, 'token') });

@@ -707,7 +707,7 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
             input = ta;
           } else {
             const inp = el('input') as HTMLInputElement;
-            inp.type = ({ password: 'password', number: 'number', slider: 'range', url: 'url' } as Record<string, string>)[f.type ?? ''] ?? 'text';
+            inp.type = ({ password: 'password', number: 'number', slider: 'range', url: 'url', time: 'time' } as Record<string, string>)[f.type ?? ''] ?? 'text';
             if (f.type === 'password') inp.autocomplete = 'new-password';
             if (f.min !== undefined) inp.min = String(f.min);
             if (f.max !== undefined) inp.max = String(f.max);
