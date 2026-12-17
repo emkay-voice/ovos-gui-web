@@ -267,3 +267,10 @@ li.tap:active { transform: scale(.97); }
 .gui1-display .bubble.ask .answers { margin-top: 18px; justify-content: center; font-size: 18px; }
 .gui1-display .bubble.ask .answers button { background: var(--bg, #0d1117); }
 .gui1-display .bubble h1 { font-size: inherit; font-weight: inherit; margin: 0; line-height: inherit; }
+
+/* A page of the host's own (showPage): its title and × at the top, read from the top */
+.page.host-page { justify-content: flex-start; }
+.host-page .host-head { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+.host-page .host-head h1 { flex: 1; min-width: 0; }
+.host-page .host-x { border: 0; background: transparent; color: var(--muted); font-size: 1.8em; line-height: 1; min-width: 44px; min-height: 44px; border-radius: 50%; cursor: pointer; }
+.host-page .host-x:hover, .host-page .host-x:focus-visible { color: var(--ink); background: var(--card); }

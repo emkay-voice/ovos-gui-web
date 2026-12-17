@@ -66,6 +66,14 @@ export interface Display {
   readonly faceSpec: FaceSpec;
   /** Whether screensavers fill the screen with no face over them. */
   setFullscreen(on: boolean): void;
+  /**
+   * Show a page of the host's own – a settings page, a control panel page – as a skill's page is: the face as the
+   * badge, × at the top. It stays over the skills' pages until closed (×, a swipe sideways, closePage). Returns close.
+   */
+  showPage(el: HTMLElement, opts?: { id?: string; title?: string; closeLabel?: string; onClose?: () => void }): () => void;
+  closePage(): void;
+  /** The id of the host's page on the screen, or null. */
+  readonly hostPage: string | null;
   /** When to show what is said. */
   setSpeech(mode: SpeechMode): void;
   /** Still frames ('cut') or the full animation. */
@@ -124,9 +132,10 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     setTimeout(release, 0);
     if (!d) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y, dt = e.timeStamp - d.t;
-    if (Math.abs(dx) > 60 && Math.abs(dy) < 40 && dt < 700) return void options.onBack?.();
+    if (Math.abs(dx) > 60 && Math.abs(dy) < 40 && dt < 700) return void (host ? closeHost() : options.onBack?.());
     if (Math.hypot(dx, dy) > 12 || dt > 500) return;
     if (d.target instanceof Element && d.target.closest(INTERACTIVE)) return;
+    if (host) return; // a host's page (settings, a menu) is read and tapped, not talked to
     options.onTalk?.();
   });
   let fullscreenOn = options.fullscreen !== false;
@@ -329,6 +338,28 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   };
   askOver.addEventListener('pointerdown', (e) => e.stopPropagation());
 
+  // A page of the host's own – a settings page, a menu – shown as a skill's page is, the face as the badge, with ×
+  // at the top. It stays over the skills' pages until it is closed (×, a swipe, closeHostPage); then the screen
+  // shows what it would have.
+  let host: { id: string; el: HTMLElement; onClose?: () => void } | null = null;
+  const closeHost = () => {
+    if (!host) return;
+    const was = host;
+    host = null;
+    refresh();
+    was.onClose?.();
+  };
+  const showHost = (el: HTMLElement, opts: { id?: string; title?: string; closeLabel?: string; onClose?: () => void } = {}) => {
+    const x = h('button', { class: 'host-x', 'aria-label': opts.closeLabel ?? 'Close', onclick: () => closeHost() }, '×');
+    const head = h('div', { class: 'host-head' }, opts.title ? h('h1', {}, opts.title) : h('span'), x);
+    const wrap = h('section', { class: 'page host-page', 'data-noswipe': '' }, head, el);
+    const was = host;
+    host = { id: opts.id ?? 'host', el: wrap, onClose: opts.onClose };
+    refresh();
+    if (was && was.onClose && was.id !== host.id) was.onClose();
+    return closeHost;
+  };
+
   let shownPage = { id: '', skill: '', index: 0 };
   // new data for the page on the screen comes often and a few keys at a time (self.gui["a"] = …; self.gui["b"] = …):
   // drawn at most every DATA_MS, the last data winning
@@ -340,8 +371,8 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     // the same page with new data: drawn in place, without coming in anew
     let samePage = false;
     const ns = state.current;
-    const asPage = ns && ns.template && !FACE_TEMPLATES.has(ns.template);
-    const key = (ns ? `${ns.skillId}|${ns.template}|${ns.entry?.index ?? 0}/${ns.entry?.count ?? 1}|${JSON.stringify(ns.data)}` : '') + (speech.open ? '|speech' : '');
+    const asPage = !host && ns && ns.template && !FACE_TEMPLATES.has(ns.template);
+    const key = host ? `host|${host.id}` : (ns ? `${ns.skillId}|${ns.template}|${ns.entry?.index ?? 0}/${ns.entry?.count ?? 1}|${JSON.stringify(ns.data)}` : '') + (speech.open ? '|speech' : '');
     // a slider on the page is being dragged (the player's seek bar): the new data waits until it is let go
     const held = page.querySelector('.page[data-hold="1"]');
     if (key !== shownKey && held) {
@@ -365,7 +396,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       drawnAt = performance.now();
       // a skill's own page is being fetched: the face stays until it is here
       if (asPage && askPage(ns.skillId, ns.template!)) return;
-      const el =
+      const el = host ? host.el :
         asPage &&
         render(ns.template!, ns.data, {
           send: (event, data = {}) => send(interactionFrame(ns.skillId, event, data)),
@@ -373,9 +404,9 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
         }, ns.skillId);
       if (asPage && !el) fault(`${ns.template}: not a template this display renders; declined`);
       if (el) speech.close();
-      if (el && ns.entry && ns.entry.count > 1) el.append(pager(ns.skillId, ns.entry.index, ns.entry.count));
+      if (el && !host && ns?.entry && ns.entry.count > 1) el.append(pager(ns.skillId, ns.entry.index, ns.entry.count));
       // a new page comes in softly; a page turned slides in from its side; new data on the same page just shows
-      const pageId = ns && el ? `${ns.skillId}|${ns.template}` : '';
+      const pageId = host ? `host|${host.id}` : ns && el ? `${ns.skillId}|${ns.template}` : '';
       const index = ns?.entry?.index ?? 0;
       const turned = el && ns && hadFirst && ns.skillId === shownPage.skill && (ns.entry?.count ?? 1) > 1 && index !== shownPage.index;
       if (turned) el.classList.add(index > shownPage.index ? 'turn-next' : 'turn-prev');
@@ -395,7 +426,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     const content = page.childElementCount > 0;
     const before = talk.getBoundingClientRect();
     const hadContent = display.classList.contains('content');
-    const full = content && !!ns && fullscreenOn && (ns.data.fullscreen === true || SCREENSAVERS.has(ns.skillId));
+    const full = content && !host && !!ns && fullscreenOn && (ns.data.fullscreen === true || SCREENSAVERS.has(ns.skillId));
     display.classList.toggle('fullscreen', full);
     if (!full) display.classList.remove('peek');
     display.classList.toggle('content', content);
@@ -562,6 +593,14 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     setFullscreen: (on: boolean) => {
       fullscreenOn = on;
       refresh();
+    },
+    /** Show a page of the host's own (a settings page, a panel page) as a skill's page is, with × at the top. */
+    showPage: showHost,
+    /** Close the host's page, if one is shown. */
+    closePage: closeHost,
+    /** The id of the host's page on the screen, or null. */
+    get hostPage() {
+      return host?.id ?? null;
     },
     stop: () => {
       client.stop();

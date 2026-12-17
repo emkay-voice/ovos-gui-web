@@ -235,6 +235,9 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
 - **A button the host does itself**: `onTap(send, {key, data})` is called in the tap, before anything goes to the
   panel. The browser allows some things only in a tap – full screen, installing as an app, asking for the
   microphone – and an answer back over the panel and the bus could come too late. Return `true` and nothing is sent.
+- **On the screen like a skill's page**: `display.showPage(el, {title, onClose})` shows a page of the host's own – a
+  panel page, a settings page – as a skill's page is shown, the face as the badge, × at the top; a tap on it doesn't
+  listen, a swipe sideways closes it.
 - **Part of a page**: `only(block, index)` draws only some of a page's blocks – one part of a long page in a simple
   menu, with the whole page in the panel's own menu. `labelKey(block.heading)` reads a block's heading.
 - `?panel=demo` shows the menu and two pages (the system plugin's and the jam band's) with a panel made up in the
