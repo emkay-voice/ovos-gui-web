@@ -129,6 +129,22 @@ function mapView(lat: number, lon: number, zoom0: number): HTMLElement {
 const asked = (question: string, answers: HTMLElement) =>
   h('div', { class: 'bubble ask' }, question && h('h1', { class: question.length <= 70 ? 'q short' : 'q' }, question), answers);
 
+/** The words in an SVG picture given as a data: address (its <text>s, in order), or ''. */
+export function svgWords(src: string): string {
+  const m = /^data:image\/svg\+xml(;base64)?,(.*)$/s.exec(src);
+  if (!m) return '';
+  let svg: string;
+  try {
+    svg = m[1] ? new TextDecoder().decode(Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0))) : decodeURIComponent(m[2]);
+  } catch {
+    return '';
+  }
+  const words = [...svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map((t) => t[1].replace(/<[^>]*>/g, ''));
+  const tmp = document.createElement('textarea');
+  tmp.innerHTML = words.join(' ').slice(0, 20000);
+  return tmp.value;
+}
+
 export const page = (kind: string, ...children: Child[]) => h('section', { class: `page ${kind}` }, ...children);
 
 const formatClock = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -165,12 +181,17 @@ export const TEMPLATES: Record<string, Template> = {
     const fill = text(d, 'fill', ctx) ?? 'PreserveAspectFit';
     const fit = /Crop/.test(fill) ? 'cover' : fill === 'Stretch' ? 'fill' : 'contain';
     const bg = text(d, 'background_color', ctx);
-    return page(
+    const el = page(
       'image',
       title(d, ctx),
-      src ? h('img', { src, alt: text(d, 'caption', ctx) ?? '', style: `object-fit:${fit}${bg ? `;background:${bg}` : ''}` }) : h('p', { class: 'muted' }, 'Image unavailable'),
+      src ? h('img', { src, alt: text(d, 'caption', ctx) ?? '', style: `object-fit:${fit}` }) : h('p', { class: 'muted' }, 'Image unavailable'),
       text(d, 'caption', ctx) && h('p', { class: 'caption' }, text(d, 'caption', ctx)!),
     );
+    // the colour fills the page, as SYSTEM_ImageFrame's does – not a box round the picture (a teacher's board)
+    if (bg && /^(#[0-9a-f]{3,8}|[a-z]+|rgba?\([^;{}]*\))$/i.test(bg.trim())) el.style.background = bg.trim();
+    // what a picture made of words says (an SVG board), for a question asked over it: not shown twice
+    if (src) el.dataset.says = svgWords(src);
+    return el;
   },
 
   SYSTEM_list: (d, ctx) =>

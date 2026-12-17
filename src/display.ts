@@ -318,7 +318,9 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     const text = question;
     clearTimeout(askTimer);
     if (!text || !shown || shown === speech.el || speech.mode === 'off') return;
-    if (plain(shown.textContent ?? '').includes(plain(text))) return;
+    // on the page word for word – its text, or the words of a picture made of words (a teacher's board)
+    const says = [shown.textContent ?? '', ...[...shown.querySelectorAll<HTMLElement>('[data-says]')].map((e) => e.dataset.says ?? ''), (shown as HTMLElement).dataset?.says ?? ''];
+    if (plain(says.join(' ')).includes(plain(text))) return;
     const bubble = h('div', { class: 'bubble', role: 'status', onclick: () => closeAsk() }, h('p', { class: text.length <= 70 ? 'line q short' : 'line q' }, text));
     askOver.replaceChildren(bubble);
     askOver.classList.add('on');
