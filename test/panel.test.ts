@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { type PanelClient, PanelError, type PanelPage } from '../src/panel/client';
 import { drawPanelPage, labelKey } from '../src/panel/draw';
-import { menuOf } from '../src/panel/menu';
+import { iconUrl, menuOf } from '../src/panel/menu';
 
 /** A panel that answers from a table, and keeps what it was asked. */
 function fake(answers: Record<string, unknown> = {}) {
@@ -233,5 +233,17 @@ describe('the panel’s menu', () => {
     expect((m.querySelector('[data-page=jamband] .cp-icon') as HTMLElement).style.getPropertyValue('--icon')).toContain('/panel/pages/jamband/icon.svg');
     (m.querySelector('.cp-group:nth-of-type(2) [data-page=jamband]') as HTMLButtonElement).click();
     expect(onOpen).toHaveBeenCalledWith(nav.pages[0]);
+  });
+});
+
+describe('the menu’s icons', () => {
+  const client = { url: (p: string) => `panel/${p}` } as unknown as Parameters<typeof iconUrl>[0];
+  it('a page’s data: SVG as it is, the panel’s own files under the panel, and the stand-in for none or anything else', () => {
+    const svg = 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=';
+    expect(iconUrl(client, svg)).toBe(svg);
+    expect(iconUrl(client, '/static/nav/page-skill.svg')).toBe('panel/static/nav/page-skill.svg');
+    expect(iconUrl(client, '/api/skillinfo/ovos-skill-x/icon')).toBe('panel/api/skillinfo/ovos-skill-x/icon');
+    for (const bad of [null, '', 'javascript:x', 'data:text/html;base64,AAAA', '/static/../x.svg', 'https://x.dk/i.svg'])
+      expect(iconUrl(client, bad)).toBe('panel/static/nav/page-plugin.svg');
   });
 });

@@ -15,6 +15,20 @@ export interface MenuOptions {
   title?: string;
 }
 
+/**
+ * A page's icon as the panel's own menu takes it: a small SVG as a data: URL (from the page's package), or one of
+ * the panel's own files (/static/…); with none or anything else, the panel's stand-in for a page.
+ */
+const DATA_SVG = /^data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+$/;
+export function iconUrl(client: PanelClient, icon: string | null | undefined): string {
+  const i = String(icon ?? '');
+  if (DATA_SVG.test(i)) return i;
+  // a path of the panel's own (/static/nav/…, /api/skillinfo/<package>/icon …), never another site's
+  const own = /^\/[\w-][\w./-]*$/.test(i) && !i.includes('..');
+  const path = own ? i.replace(/^\//, '') : 'static/nav/page-plugin.svg';
+  return client.url(path).replace(/"/g, '%22');
+}
+
 const MENU_WORDS: Record<string, string> = { 'nav.advanced': 'Advanced', 'nav.pinned': 'Pinned' };
 
 /** The menu, read from the panel and drawn. */
@@ -40,8 +54,7 @@ export function menuOf(client: PanelClient, nav: PanelNav, strings: Record<strin
     b.dataset.page = p.id;
     const icon = document.createElement('span');
     icon.className = 'cp-icon';
-    if (p.icon) icon.style.setProperty('--icon', `url("${client.url(String(p.icon).replace(/^\//, "")).replace(/"/g, '%22')}")`);
-    else icon.classList.add('none');
+    icon.style.setProperty('--icon', `url("${iconUrl(client, p.icon)}")`);
     const name = document.createElement('span');
     name.className = 'cp-name';
     name.textContent = t(p.key, p.label ?? p.id);
