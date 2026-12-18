@@ -422,7 +422,9 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   // A page of the host's own – a settings page, a menu – shown as a skill's page is, the face as the badge, with ×
   // at the top. It stays over the skills' pages until it is closed (×, a swipe, closeHostPage); then the screen
   // shows what it would have.
-  let host: { id: string; el: HTMLElement; onClose?: () => void } | null = null;
+  let host: { id: string; el: HTMLElement; onClose?: () => void; n: number } | null = null;
+  // each host page shown gets its own number: shown again with the same id, it is drawn anew (not kept as the same page)
+  let hostShown = 0;
   /** When the host's page was last tapped: a skill's page that comes soon after was asked for there. */
   let hostTapped = -Infinity;
   const ASKED_FROM_HOST_MS = 15000;
@@ -442,7 +444,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     // a tap on it (a button: "Start on the device") may start a skill, whose own page should then show
     wrap.addEventListener('pointerdown', () => (hostTapped = performance.now()), { capture: true });
     const was = host;
-    host = { id: opts.id ?? 'host', el: wrap, onClose: opts.onClose };
+    host = { id: opts.id ?? 'host', el: wrap, onClose: opts.onClose, n: ++hostShown };
     refresh();
     if (was && was.onClose && was.id !== host.id) was.onClose();
     return closeHost;
@@ -460,7 +462,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     let samePage = false;
     const ns = state.current;
     const asPage = !host && ns && ns.template && !FACE_TEMPLATES.has(ns.template);
-    const key = host ? `host|${host.id}` : (ns ? `${ns.skillId}|${ns.template}|${ns.entry?.index ?? 0}/${ns.entry?.count ?? 1}|${JSON.stringify(ns.data)}` : '') + (speech.open ? '|speech' : '');
+    const key = host ? `host|${host.id}|${host.n}` : (ns ? `${ns.skillId}|${ns.template}|${ns.entry?.index ?? 0}/${ns.entry?.count ?? 1}|${JSON.stringify(ns.data)}` : '') + (speech.open ? '|speech' : '');
     // a slider on the page is being dragged (the player's seek bar): the new data waits until it is let go
     const held = page.querySelector('.page[data-hold="1"]');
     if (key !== shownKey && held) {
