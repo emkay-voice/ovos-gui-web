@@ -51,6 +51,33 @@ While Emkay speaks, the eyes keep the expression and the mouth follows the speec
 
 ![The emkay face in every expression](https://raw.githubusercontent.com/emkay-voice/design/main/faces/emkay-expressions.png)
 
+## Speech bubbles
+
+The face talks in speech bubbles. When no skill shows a page, what Emkay says is written in a bubble from the face,
+so a child can read along, and a long answer is easier to follow when you can see it. Questions come in the bubble
+too, with their answers as buttons.
+
+![A long answer in a speech bubble from the face; a yes/no question with its answers as buttons in the bubble; a question asked over a teacher's page](https://raw.githubusercontent.com/emkay-voice/ovos-gui-web/main/docs/bubbles.png)
+
+- **What is said.** A line appears when its audio starts, and its words come in with the speech (its visemes), never
+  ahead of it – so a joke's punchline shows as it is said. A few words, an answer or a punchline, are written big. A
+  line right after another continues the bubble; the bubble goes 8 s after the last line, or at once on a new
+  question, stop or a skill's own page.
+- **Where it points.** On a narrow screen the tail points at the face, small in the corner; on a wide screen at the
+  face beside it.
+- **Questions with answers.** `SYSTEM_confirm` and `SYSTEM_select` put the question and its answers as buttons in the
+  bubble – tap, or just say it.
+- **A question over a page.** A spoken question (`speak` with `expect_response`: `get_response`, `ask_yesno`) while
+  a skill's page is on the screen comes in a bubble over the page, so it is plain that an answer is awaited. The
+  page stays the skill's own (a teacher's picture, say), and a question the page already says word for word is not
+  shown twice. It goes with the answer, stop, another line, another page or a tap.
+- **When.** `speech: 'off' | 'long' | 'always'` – off, only long answers (the default) or always (as Emkay has it);
+  `setSpeech()` changes it.
+
+In the demo: [what is said](https://emkay.ai/ovos-gui-web/?demo=speech),
+[a question with buttons](https://emkay.ai/ovos-gui-web/?demo=system_confirm),
+[a question over a page](https://emkay.ai/ovos-gui-web/?demo=question_en).
+
 ## Tested against a real OVOS
 
 `e2e/` runs the built client in headless Chrome against a real OVOS GUI stack. The stack is `ovos-messagebus`,
@@ -138,17 +165,7 @@ The raw results are in `docs/measure-*.json`.
   brings. [docs/PAGES.md](https://github.com/emkay-voice/ovos-gui-web/blob/main/docs/PAGES.md) describes it.
 - **Markdown** (`src/markdown.ts`, issue #2). `SYSTEM_text` with `"format": "markdown"`, or a `markdown` part on a
   page: headings, lists, tables, code, links and pictures – a safe part of it, built as elements, never read as HTML.
-- **Speech bubbles** (`src/speech.ts`). When no skill shows a page, what is said is written in a speech bubble from
-  the face – its tail at the badge in the corner on a narrow screen, at the face beside it on a wide one. A line
-  appears when its audio starts and its words come in over its visemes, never ahead of the speech, so a joke's
-  punchline shows as it is said; a few words (an answer, a punchline) are written big. A line right after another
-  continues the bubble; it goes 8 s after the last line, or at once on a new question, stop or a skill's own page.
-  `speech: 'off' | 'long' | 'always'` (default `long`: only long answers; Emkay uses `always`), or `setSpeech()`.
-- **Questions in the bubble.** `SYSTEM_confirm` and `SYSTEM_select` put the question and its answers as buttons in
-  the face's speech bubble. A spoken question (`speak` with `expect_response`: `get_response`, `ask_yesno`) while a
-  skill's page is on the screen comes in a bubble over the page, so it is plain that an answer is awaited; the page
-  stays the skill's own (a teacher's picture, say), and a question the page already has word for word is not shown
-  twice. It goes with the answer, stop, another line, another page or a tap.
+- **Speech bubbles** (`src/speech.ts`) and **questions in the bubble** – see [Speech bubbles](#speech-bubbles) above.
 - **Pages that change often** (jamband's chords, each bar) are drawn in place – no fade in each time, at most every
   50 ms, the scroll kept – and while a finger is on the page new data waits, so the button under it is not swapped
   and the tap becomes a click.

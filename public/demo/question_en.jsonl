@@ -1,0 +1,5 @@
+{"_note": "the question over a skill's page, in English (the README's picture)"}
+{"type": "welcome", "protocol": "ovos-gui-1", "version": 1, "session_id": "default", "server": "demo"}
+{"type": "template", "skill_id": "ovos-skill-math-teacher.openvoiceos", "template": "SYSTEM_text", "data": {"title": "Fractions as shapes", "text": "A pizza is cut into 8 slices.\n3 of the slices are coloured.\n\n🟧🟧🟧⬜⬜⬜⬜⬜"}}
+{"type": "activated", "skill_id": "ovos-skill-math-teacher.openvoiceos", "session_id": "default"}
+{"type": "status", "event_name": "ovos.utterance.speak", "data": {"utterance": "How many slices are coloured?", "expect_response": true}, "session_id": "default"}
