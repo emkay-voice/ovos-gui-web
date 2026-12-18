@@ -12,7 +12,7 @@ export const COMMON: Record<string, string> = {
   'common.download': 'Download', 'common.upload': 'Upload', 'common.refresh': 'Refresh',
   'common.cancel': 'Cancel', 'common.rename': 'Save name', 'common.sure': 'Are you sure?',
   'common.saved': 'Saved.', 'common.done': 'Done.', 'common.nomatch': 'That did not match, so nothing was sent.',
-  'common.loading': 'Loading …', 'common.newer': 'This part of the page needs a newer version.',
+  'common.loading': 'Loading …', 'common.more': 'More', 'common.newer': 'This part of the page needs a newer version.',
   'common.name': 'Name', 'common.none': 'Nothing here yet.', 'common.password_set': 'A password is set; leave empty to keep it.',
   'common.noanswer': 'The skill or plugin did not answer. Is it running?', 'common.needed': 'Fill in: {fields}',
   'common.nofile': 'The answer carried no file.', 'common.noqr': 'The answer carried no code to show.',
@@ -248,6 +248,15 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
   const draw: Record<string, (b: PanelBlock) => HTMLElement | null> = {
     text(block) {
       const p = el('p', 'hint', block.text ? t(block.text) : undefined);
+      // a link under the text (the panel checked it is http(s)); opened outside the screen
+      const link = block.link as { url?: unknown; label?: Label } | undefined;
+      if (link && typeof link.url === 'string' && /^https?:\/\//i.test(link.url)) {
+        const a = el('a', 'cp-link', t(link.label ?? 'common.more')) as HTMLAnchorElement;
+        a.href = link.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        p.append(el('br'), a);
+      }
       if (!block.steps && !block.heading) return p;
       const wrap = block.heading ? section(block) : el('div');
       if (block.text || !block.steps) wrap.append(p);

@@ -146,6 +146,18 @@ describe('a described page on the screen', () => {
     expect(asked.at(-1)).toEqual({ how: 'post', path: '/form', body: { ref: 'b2.form', values: { synth: 'builtin', port: 'Out 1', loud: 0.5 } } });
   });
 
+  it('a text with a link: under it, opened outside the screen, http(s) only', () => {
+    const { client } = fake();
+    const d = drawPanelPage(client, page([
+      { type: 'text', ref: 'b0', text: 'x.release', link: { url: 'https://github.com/emkay-voice/emkay/releases', label: { key: 'x.notes', en: 'Release notes' } } },
+      { type: 'text', ref: 'b1', text: 'x.bad', link: { url: 'javascript:alert(1)' } },
+    ]), { lang: 'en' });
+    const links = [...d.el.querySelectorAll('a')];
+    expect(links.map((a) => [a.textContent, a.getAttribute('href'), a.target, a.rel])).toEqual([
+      ['Release notes', 'https://github.com/emkay-voice/emkay/releases', '_blank', 'noopener noreferrer'],
+    ]);
+  });
+
   it('a time field is the browser’s time picker, and its value is sent as it is', async () => {
     const { client, asked } = fake({ '/form?ref=b0.form': { values: { from: '22:00' } } });
     const d = drawPanelPage(client, page([{ type: 'form', ref: 'b0', fields: [{ name: 'from', type: 'time', label: 'x.from' }], save: { send: 'ovos.x.save' } }]), { lang: 'en' });
