@@ -257,6 +257,9 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   listen, a swipe sideways closes it. A skill's page that comes right after a tap on it (*Start on the device*)
   takes its place, so what was started is seen; otherwise skills' pages wait under it. With `onBack` there is a ‹
   beside the title too, back to where the page was opened from (a menu) – the host says where.
+- **A host's settings**: `drawPinnedMenu(client, {lang, title, max, all, look, onOpen})` draws only the pinned pages
+  (`webui.pages.pinned`, in the panel's order, at most `max`) as one grid, and last a tile for the whole menu. `look`
+  gives a tile the host's own name, picture and a line on how it is now, or leaves it out.
 - **A passphrase**: a download with `lock` asks for one under its button and locks the file in the browser before
   it is saved (`.ovosbackup`); an upload with `unlock` opens such a file before it is sent. The device never sees
   the passphrase, and the file is the control panel's own, so it opens on either.

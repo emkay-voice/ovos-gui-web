@@ -15,6 +15,25 @@ export interface MenuOptions {
   title?: string;
 }
 
+/** How a host shows one of the pinned pages as a tile: its own name, picture and a line on how it is now. */
+export interface TileLook {
+  label?: string;
+  /** A picture (an address): drawn as it is, not as the panel's one-colour icons. */
+  image?: string;
+  hint?: string;
+  /** Not shown (the host has no use for it now). */
+  hidden?: boolean;
+}
+
+export interface PinnedOptions extends MenuOptions {
+  /** At most this many pinned pages (default 8); the rest are in the whole menu. */
+  max?: number;
+  /** The last tile, always there: the whole menu. */
+  all: { label: string; image?: string; onOpen: () => void };
+  /** The host's look for a pinned page's tile. */
+  look?: (page: PanelNavPage) => TileLook | null | undefined;
+}
+
 /**
  * A page's icon as the panel's own menu takes it: a small SVG as a data: URL (from the page's package), or one of
  * the panel's own files (/static/…); with none or anything else, the panel's stand-in for a page.
@@ -52,13 +71,7 @@ export function menuOf(client: PanelClient, nav: PanelNav, strings: Record<strin
     b.type = 'button';
     b.className = 'cp-tile';
     b.dataset.page = p.id;
-    const icon = document.createElement('span');
-    icon.className = 'cp-icon';
-    icon.style.setProperty('--icon', `url("${iconUrl(client, p.icon)}")`);
-    const name = document.createElement('span');
-    name.className = 'cp-name';
-    name.textContent = t(p.key, p.label ?? p.id);
-    b.append(icon, name);
+    b.append(iconEl(client, p.icon), nameEl(t(p.key, p.label ?? p.id)));
     if (p.from) {
       const from = document.createElement('span');
       from.className = 'cp-from';
@@ -99,6 +112,80 @@ export function menuOf(client: PanelClient, nav: PanelNav, strings: Record<strin
     } else root.append(el);
   }
   if (more) root.append(more);
+  return root;
+}
+
+function iconEl(client: PanelClient, icon: string | null | undefined, image?: string): HTMLElement {
+  if (image) {
+    const img = document.createElement('img');
+    img.className = 'cp-img';
+    img.alt = '';
+    img.src = image;
+    return img;
+  }
+  const el = document.createElement('span');
+  el.className = 'cp-icon';
+  el.style.setProperty('--icon', `url("${iconUrl(client, icon)}")`);
+  return el;
+}
+
+function nameEl(text: string): HTMLElement {
+  const name = document.createElement('span');
+  name.className = 'cp-name';
+  name.textContent = text;
+  return name;
+}
+
+/**
+ * The pinned pages only, as one grid of tiles – a host's settings, in the order the panel keeps them
+ * (webui.pages.pinned) – and last a tile for the whole menu. The host may give a tile its own name, picture and a
+ * line on how it is now, or leave it out.
+ */
+export async function drawPinnedMenu(client: PanelClient, opts: PinnedOptions): Promise<HTMLElement> {
+  const [nav, strings] = await Promise.all([client.nav(), client.strings(opts.lang)]);
+  return pinnedOf(client, nav, strings, opts);
+}
+
+export function pinnedOf(client: PanelClient, nav: PanelNav, strings: Record<string, string>, opts: PinnedOptions): HTMLElement {
+  const t = (key: string | undefined, fallback = '') => (key && strings[key]) || fallback || key || '';
+  const root = document.createElement('nav');
+  root.className = 'cp-menu cp-pinned';
+  if (opts.title) {
+    const h = document.createElement('h1');
+    h.textContent = opts.title;
+    root.append(h);
+  }
+  const grid = document.createElement('div');
+  grid.className = 'cp-tiles';
+  const byId = new Map(nav.pages.map((p) => [p.id, p]));
+  let shown = 0;
+  for (const id of nav.pinned ?? []) {
+    const p = byId.get(id);
+    if (!p || shown >= (opts.max ?? 8)) continue;
+    const look = opts.look?.(p) ?? {};
+    if (look.hidden) continue;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cp-tile';
+    b.dataset.page = p.id;
+    b.append(iconEl(client, p.icon, look.image), nameEl(look.label || t(p.key, p.label ?? p.id)));
+    if (look.hint) {
+      const hint = document.createElement('span');
+      hint.className = 'cp-from';
+      hint.textContent = look.hint;
+      b.append(hint);
+    }
+    b.addEventListener('click', () => opts.onOpen(p));
+    grid.append(b);
+    shown += 1;
+  }
+  const all = document.createElement('button');
+  all.type = 'button';
+  all.className = 'cp-tile cp-all';
+  all.append(iconEl(client, '/static/nav/advanced.svg', opts.all.image), nameEl(opts.all.label));
+  all.addEventListener('click', () => opts.all.onOpen());
+  grid.append(all);
+  root.append(grid);
   return root;
 }
 

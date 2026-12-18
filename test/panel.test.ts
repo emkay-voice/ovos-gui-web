@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { type PanelClient, PanelError, type PanelPage } from '../src/panel/client';
 import { drawPanelPage, labelKey } from '../src/panel/draw';
-import { iconUrl, menuOf } from '../src/panel/menu';
+import { iconUrl, menuOf, pinnedOf } from '../src/panel/menu';
 
 /** A panel that answers from a table, and keeps what it was asked. */
 function fake(answers: Record<string, unknown> = {}) {
@@ -265,6 +265,30 @@ describe('the panel’s menu', () => {
     expect((m.querySelector('[data-page=jamband] .cp-icon') as HTMLElement).style.getPropertyValue('--icon')).toContain('/panel/pages/jamband/icon.svg');
     (m.querySelector('.cp-group:nth-of-type(2) [data-page=jamband]') as HTMLButtonElement).click();
     expect(onOpen).toHaveBeenCalledWith(nav.pages[0]);
+  });
+});
+
+describe('the pinned pages as a host’s settings', () => {
+  it('in the panel’s order, at most max, with the host’s look, and the whole menu last', () => {
+    const { client } = fake();
+    const onOpen = vi.fn();
+    const all = vi.fn();
+    const page = (id: string) => ({ id, path: `/${id}`, label: id.toUpperCase(), group: 'g' });
+    const nav = { groups: [], pages: ['a', 'b', 'c', 'd'].map(page), pinned: ['c', 'gone', 'a', 'b', 'd'] };
+    const m = pinnedOf(client, nav, {}, {
+      lang: 'da', onOpen, max: 2,
+      all: { label: 'Alle indstillinger', onOpen: all },
+      look: (p) => (p.id === 'a' ? { label: 'Lyd', image: 'menu/sound.svg', hint: 'tændt' } : p.id === 'c' ? { hidden: true } : null),
+    });
+    const tiles = [...m.querySelectorAll('.cp-tile')];
+    expect(tiles.map((b) => (b as HTMLElement).dataset.page ?? 'all')).toEqual(['a', 'b', 'all']);
+    expect(tiles[0].textContent).toContain('Lyd');
+    expect(tiles[0].textContent).toContain('tændt');
+    expect((tiles[0].querySelector('img') as HTMLImageElement).getAttribute('src')).toBe('menu/sound.svg');
+    (tiles[1] as HTMLButtonElement).click();
+    expect(onOpen).toHaveBeenCalledWith(nav.pages[1]);
+    (tiles[2] as HTMLButtonElement).click();
+    expect(all).toHaveBeenCalled();
   });
 });
 

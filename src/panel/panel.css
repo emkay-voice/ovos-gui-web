@@ -102,3 +102,8 @@
 .cp-page .cp-lockbar p { margin: 0; flex: 1 1 200px; }
 .cp-page .cp-lockbar p::before { content: '🔒 '; }
 .cp-page button[data-needs-token]:disabled { opacity: .45; cursor: not-allowed; }
+
+/* the pinned pages as a host's settings: one grid, three across (two on a narrow screen), the whole menu last */
+.cp-menu.cp-pinned .cp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+@media (max-width: 340px) { .cp-menu.cp-pinned .cp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cp-menu .cp-img { width: 40px; height: 40px; border-radius: 9px; }
