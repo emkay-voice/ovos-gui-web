@@ -56,6 +56,12 @@ export class PanelError extends Error {
 }
 
 /** How the screen reaches the panel: by default over HTTP (httpPanel), or the host's own way. */
+/** The Setup guide: its steps in order; ``page`` is set for a distribution's own step (a described page). */
+export interface PanelGuide {
+  steps: { id: string; page?: unknown; heading?: string; heading_key?: string }[];
+  intro?: { key: string; label?: string } | null;
+}
+
 export interface PanelClient {
   /** A described page, checked and translated. */
   page(id: string, lang: string): Promise<PanelPage>;
@@ -73,6 +79,8 @@ export interface PanelClient {
   strings(lang: string): Promise<Record<string, string>>;
   /** An address under the panel (a page's pictures, a menu icon, the QR library). */
   url(path: string): string;
+  /** The Setup guide's steps, in order (/api/setup/guide): the panel's own by id, a distribution's as described pages. */
+  guide?(): Promise<PanelGuide>;
   /** The distribution's name, logo and colours (webui.branding), when the panel says them (/static/branding.json). */
   branding?(): Promise<{ name?: string; logo?: string | null; colors?: Record<string, string>; colors_dark?: Record<string, string> } | null>;
 }
@@ -135,6 +143,12 @@ export function httpPanel(base: string, opts: HttpPanelOptions = {}): PanelClien
         });
       navCache.catch(() => (navCache = null));
       return navCache;
+    },
+    guide() {
+      return go(url('api/setup/guide'), { headers: headers(false) }).then(async (r) => {
+        if (!r.ok) throw new PanelError(r.status, 'the panel has no setup guide');
+        return (await r.json()) as PanelGuide;
+      });
     },
     branding() {
       return go(url('static/branding.json'))

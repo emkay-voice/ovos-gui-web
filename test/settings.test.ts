@@ -195,4 +195,63 @@ describe('the settings shell', () => {
     await s.show('backup', 'Backup', [], document.createElement('div'));
     expect(shown.at(-1)!.el.classList.contains('cp-code')).toBe(false);
   });
+  it('the Setup guide: the panel’s own steps from its Setup page, a distribution’s as their pages, in order', async () => {
+    const setupBlocks = [
+      { type: 'text', ref: 'b0', text: 'x.token', heading: 'setup.d.token' },
+      { type: 'text', ref: 'b1', text: 'x.lang', heading: 'setup.d.language' },
+      { type: 'text', ref: 'b2', text: 'x.voice', heading: 'setup.d.voice' },
+      { type: 'job', ref: 'b3', query: 'q', heading: 'setup.d.voice.job' },
+      { type: 'text', ref: 'b4', text: 'x.wake', heading: 'setup.d.wake' },
+    ];
+    const { s: base } = setup();
+    void base;
+    const panel = {
+      page: vi.fn((id: string) => Promise.resolve({ page: { id, blocks: id === 'setup' ? setupBlocks
+        : [{ type: 'text', ref: 'b0', text: 'house.here' }] } })),
+      post: () => Promise.resolve({ state: 'idle' }),
+      get: () => Promise.resolve({}),
+      nav: () => Promise.resolve({ groups: [], pages: [] }),
+      strings: () => Promise.resolve({ 'x.lang': 'Sprog', 'x.voice': 'Stemme', 'house.here': 'Huset', 'x.wake': 'Wake' }),
+      url: (p: string) => `/panel/${p}`,
+      guide: () => Promise.resolve({ steps: [{ id: 'language' }, { id: 'house', page: {} }, { id: 'voice' }] }),
+    } as unknown as PanelClient;
+    const { s, shown } = setup({ panel, words: { setup: 'Opsætning' } });
+    expect(await s.guide()).toBe(true);
+    const page = shown.at(-1)!;
+    expect(page.id).toBe('setup');
+    expect(page.title).toBe('Opsætning');
+    const text = page.el.textContent ?? '';
+    // language, then the distribution's own page, then the voice with its job; no token, no wake word
+    expect(text.indexOf('Sprog')).toBeLessThan(text.indexOf('Huset'));
+    expect(text.indexOf('Huset')).toBeLessThan(text.indexOf('Stemme'));
+    expect(text).not.toContain('Wake');
+    expect(page.el.querySelectorAll('.cp-job').length).toBe(1);
+  });
+  it('no code yet: a page sets the first one, both the same, in the pages’ look', async () => {
+    const got: [string, boolean][] = [];
+    const { s, shown, display } = setup({
+      lock: { setCode: (code, keep) => { got.push([code, keep]); return Promise.resolve(code.length >= 4 ? true : 'too short'); },
+              codeWords: () => ({ newTitle: 'Sæt en kode', differ: 'Ikke ens' }) },
+    });
+    const done = s.newCode();
+    const page = shown.at(-1)!;
+    expect(page.id).toBe('code');
+    const form = page.el.querySelector('form')!;
+    const [one, two] = [...form.querySelectorAll('input[type=password]')] as HTMLInputElement[];
+    const err = form.querySelector('.cp-msg.bad') as HTMLElement;
+    one.value = 'abcd'; two.value = 'abce';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    expect(err.textContent).toBe('Ikke ens');
+    one.value = 'ab'; two.value = 'ab';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    expect(err.textContent).toBe('too short');
+    one.value = 'abcd'; two.value = 'abcd';
+    (form.querySelector('input[type=checkbox]') as HTMLInputElement).checked = true;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(await done).toBe(true);
+    expect(got).toEqual([['ab', false], ['abcd', true]]);
+    expect(display.closePage).toHaveBeenCalled();
+  });
 });

@@ -286,6 +286,10 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   In `createSettings`, a host whose lock keeps the whole panel shut gives `lock.locked()` and `lock.tryCode(code,
   keep)`: a page then asks for the code where it would be, in the pages' own look, and is drawn once it is right
   – the same for ⚙'s tiles, the whole menu and its pages. The whole menu leaves out the favourites ⚙ shows.
+  With no code set yet, `lock.setCode(code, keep)` lets `settings.newCode()` ask for the first one the same way.
+- **The Setup guide**: `settings.guide(title)` walks the panel's Setup guide on one page, in the order the panel
+  gives (`/api/setup/guide`): the panel's own steps from its Setup page, a distribution's own as their pages – the
+  first start of a device with no browser near it.
 - **Part of a page**: `only(block, index)` draws only some of a page's blocks – one part of a long page in a simple
   menu, with the whole page in the panel's own menu. `labelKey(block.heading)` reads a block's heading.
 - `?panel=demo` shows the menu and two pages (the system plugin's and the jam band's) with a panel made up in the

@@ -25,7 +25,7 @@ export { SpeechPage, type SpeechMode } from './speech';
 export { Shell, SLOTS, type Slot, type IconOptions } from './shell';
 export { PAGE_FORMAT, checkPage, renderPage, pageTemplate, pagesOverHttp, type PageDef, type PageNode } from './pages';
 // the control panel's described pages (controlpanel.json) and its menu, drawn in the screen's look (#7)
-export { httpPanel, PanelError, type PanelClient, type PanelNav, type PanelNavPage, type PanelNavGroup, type PanelPage, type PanelBlock } from './panel/client';
+export { httpPanel, PanelError, type PanelClient, type PanelNav, type PanelNavPage, type PanelNavGroup, type PanelPage, type PanelBlock, type PanelGuide } from './panel/client';
 export { drawPanelPage, labelKey, COMMON as PANEL_WORDS, type DrawnPage, type DrawOptions } from './panel/draw';
 export { drawPanelMenu, drawPinnedMenu, menuOf, openPanelPage, pinnedOf, type MenuOptions, type PinnedOptions, type TileLook } from './panel/menu';
 

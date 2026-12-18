@@ -140,3 +140,4 @@
 .cp-page .cp-job pre { white-space: pre-wrap; font-size: .85em; max-height: 12em; overflow: auto; margin: 0; }
 .cp-page .cp-searched { display: flex; flex-direction: column; gap: 10px; }
 .cp-page input.cp-search { width: 100%; }
+.cp-page.cp-code label { display: flex; flex-direction: column; gap: 4px; width: 100%; }

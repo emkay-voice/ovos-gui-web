@@ -12,7 +12,7 @@
  * its own look for a tile, tiles and pages of its own; with none, the panel's answers say what is locked.
  */
 import { type PanelClient, type PanelNavPage, type PanelBlock } from './client';
-import { type DrawOptions, type DrawnPage } from './draw';
+import { labelKey, type DrawOptions, type DrawnPage } from './draw';
 import { drawPanelMenu, drawPinnedMenu, openPanelPage, type TileLook } from './menu';
 import type { Display } from '../display';
 import type { Slot } from '../shell';
@@ -45,8 +45,10 @@ export interface SettingsWords {
   all: string;
   close: string;
   back: string;
+  /** The Setup guide's title (Settings.guide). */
+  setup: string;
 }
-const WORDS: SettingsWords = { settings: 'Settings', all: 'All settings', close: 'Close', back: 'Back' };
+const WORDS: SettingsWords = { settings: 'Settings', all: 'All settings', close: 'Close', back: 'Back', setup: 'Setup' };
 
 /** A part of the screen's page: a panel page, or some of its blocks. */
 export interface PagePart {
@@ -72,6 +74,8 @@ export interface SettingsLock {
   tryCode?: (code: string, keep: boolean) => Promise<boolean>;
   /** That page's words, in the host's language. */
   codeWords?: () => Partial<CodeWords>;
+  /** No code yet: set the first one (the access token); true when it was taken. Settings.newCode asks for it. */
+  setCode?: (code: string, keep: boolean) => Promise<boolean | string>;
   /** Called when the lock changes. */
   onChange?: (fn: () => void) => void;
 }
@@ -84,10 +88,18 @@ export interface CodeWords {
   wrong: string;
   keep: string;
   keepHint: string;
+  /** Setting the first code (Settings.newCode). */
+  newTitle: string;
+  newHint: string;
+  repeat: string;
+  differ: string;
+  set: string;
 }
 const CODE_WORDS: CodeWords = {
   title: 'The settings are locked', hint: 'Type the code to open them.', unlock: 'Unlock', wrong: "That isn't the code.",
   keep: 'Keep the settings unlocked', keepHint: 'On this device. Without it they lock again after a while.',
+  newTitle: 'Set a code', newHint: 'The code locks the settings. Choose one you remember: it is not shown again.',
+  repeat: 'The same code again', differ: 'The two are not the same.', set: 'Set the code',
 };
 
 /** A ⚙ tile the host opens its own way, or shows in its own look. */
@@ -134,6 +146,11 @@ export interface Settings {
   show(id: string, title: string, parts: PagePart[], extra?: HTMLElement | null, closed?: () => void): Promise<void>;
   /** A page of the menu: drawn, or – not a described page – the host's frame. `back` for ‹. */
   page(p: PanelNavPage, back?: () => void): Promise<void>;
+  /** The panel's Setup guide on one page, its steps in the order the panel gives (/api/setup/guide): the panel's
+   * own from its Setup page, a distribution's own as their pages. False when the panel has no guide. */
+  guide(title?: string): Promise<boolean>;
+  /** No code yet: a page asking for the first one, in the pages' look (lock.setCode). True once it is set. */
+  newCode(): Promise<boolean>;
   /** Ask the pages on the screen again. */
   redraw(): void;
   /** Places the corners' buttons; returns a function that takes them away again. */
@@ -370,5 +387,72 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
     return () => removers.forEach((r) => r());
   }
 
-  return { open, menu, show, page, redraw, corners };
+  /** The Setup guide (Settings.guide). The panel's own steps are the Setup page's blocks headed setup.d.<step>. */
+  async function guide(title?: string): Promise<boolean> {
+    const got = await opts.panel.guide?.().catch(() => null);
+    if (!got || !Array.isArray(got.steps) || !got.steps.length) return false;
+    const parts: PagePart[] = got.steps.map((step) =>
+      step.page
+        ? { id: step.id }
+        : { id: 'setup', only: (b: PanelBlock) => (labelKey(b.heading) ?? '').replace(/\.job$/, '') === `setup.d.${step.id}` },
+    );
+    await show('setup', title || words().setup, parts);
+    return true;
+  }
+
+  /** Settings.newCode: two fields, the keep tick, and the host's setCode. */
+  function newCode(): Promise<boolean> {
+    if (!lock.setCode) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      const w = { ...CODE_WORDS, ...(lock.codeWords?.() ?? {}) };
+      const page = document.createElement('div');
+      page.className = 'cp-page cp-code';
+      const form = document.createElement('form');
+      const pass = () => Object.assign(document.createElement('input'), { type: 'password', required: true, autocomplete: 'new-password' });
+      const one = pass();
+      const two = pass();
+      one.setAttribute('aria-label', w.newTitle);
+      two.setAttribute('aria-label', w.repeat);
+      const label = (text: string, input: HTMLInputElement) => {
+        const l = document.createElement('label');
+        l.append(Object.assign(document.createElement('span'), { textContent: text }), input);
+        return l;
+      };
+      const keep = document.createElement('label');
+      keep.className = 'cp-check';
+      const tick = Object.assign(document.createElement('input'), { type: 'checkbox' });
+      const keepText = document.createElement('span');
+      keepText.append(w.keep, Object.assign(document.createElement('small'), { className: 'hint', textContent: w.keepHint }));
+      keep.append(tick, keepText);
+      const err = Object.assign(document.createElement('p'), { className: 'cp-msg bad', hidden: true });
+      const ok = Object.assign(document.createElement('button'), { type: 'submit', textContent: w.set });
+      form.append(Object.assign(document.createElement('h2'), { textContent: `🔒 ${w.newTitle}` }),
+        Object.assign(document.createElement('p'), { className: 'hint', textContent: w.newHint }),
+        label(w.newTitle, one), label(w.repeat, two), keep, err, ok);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (one.value !== two.value) {
+          err.textContent = w.differ;
+          err.hidden = false;
+          return;
+        }
+        ok.disabled = true;
+        const done = await lock.setCode!(one.value, tick.checked).catch((x) => String(x?.message ?? x));
+        ok.disabled = false;
+        if (done !== true) {
+          err.textContent = typeof done === 'string' && done ? done : w.wrong;
+          err.hidden = false;
+          return;
+        }
+        resolve(true);
+        display.closePage();
+      });
+      page.append(form);
+      const ws = words();
+      display.showPage(page, { id: 'code', title: w.newTitle, closeLabel: ws.close, onClose: () => resolve(false) });
+      setTimeout(() => one.focus(), 50);
+    });
+  }
+
+  return { open, menu, show, page, redraw, corners, guide, newCode };
 }
