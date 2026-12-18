@@ -92,6 +92,26 @@ describe('the waiting expression', () => {
   });
 });
 
+describe('sleepy and waiting for some seconds', () => {
+  it('wear off after their seconds, so the next expression shows; without seconds they stay, as before', () => {
+    let t = 1000;
+    const c = new FaceController(() => t);
+    c.express('sleepy', 2);
+    expect(c.drowsy).toBe(true);
+    expect(c.sleeping).toBe(false); // the host's own sleep is not touched
+    t += 2100;
+    expect(c.drowsy).toBe(false);
+    c.express('waiting', 1.5);
+    expect(c.waiting).toBe(true);
+    expect(c.mode).toBe('rest');
+    t += 1600;
+    expect(c.waiting).toBe(false);
+    c.express('sleepy');
+    t += 60_000;
+    expect(c.drowsy).toBe(true);
+  });
+});
+
 describe('the expressions sheet', () => {
   it('holds a pose for its seconds, falls back along the sheet, and ignores names it does not know', async () => {
     const { FaceController } = await import('../src/face/face');

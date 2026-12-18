@@ -25,3 +25,4 @@ body.gallery { overflow: hidden; background: #0b0d11; }
 .device.wide { border-radius: 18px; }
 .device iframe { width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); border: 0; display: block;
   transform: scale(var(--s, 1)); transform-origin: 0 0; }
+.gallery-now { text-align: center; color: #9aa4b2; font: 15px/1.4 system-ui, sans-serif; margin: 4px 0 0; min-height: 1.4em; }

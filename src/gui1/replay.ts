@@ -94,6 +94,8 @@ export class ReplayTransport implements Transport {
     }
     const frame: Json = { ...this.frames[i], session_id: this.sessionId };
     if (frame.type === 'welcome') return this.play(i + 1);
+    // a pause in a recording (the demo's own, not a GUI-1 frame): {"type": "pause", "ms": 1500}
+    if (frame.type === 'pause') return this.later(Math.max(0, Number(frame.ms) || 0), () => this.play(i + 1));
     this.emit(frame);
     let wait = this.options.stepMs ?? 120;
     if (frame.type === 'status' && frame.event_name === 'ovos.utterance.speak') {

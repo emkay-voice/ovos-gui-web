@@ -6,3 +6,13 @@
 {"type": "status", "event_name": "ovos.face.expression", "data": {"name": "wink", "seconds": 2}, "session_id": "default"}
 {"type": "status", "event_name": "ovos.utterance.speak", "data": {"utterance": "To recharge its batteries!"}, "session_id": "default"}
 {"type": "status", "event_name": "ovos.face.expression", "data": {"name": "laughing", "seconds": 3}, "session_id": "default"}
+{"type": "pause", "ms": 1500}
+{"type": "status", "event_name": "ovos.listener.record.started", "data": {}}
+{"type": "pause", "ms": 1500}
+{"type": "status", "event_name": "ovos.listener.record.ended", "data": {}}
+{"type": "status", "event_name": "ovos.utterance.handle", "data": {"utterances": ["what does the moon smell like"]}}
+{"type": "pause", "ms": 1200}
+{"type": "status", "event_name": "ovos.intent.unmatched", "data": {}}
+{"type": "pause", "ms": 1800}
+{"type": "status", "event_name": "ovos.utterance.speak", "data": {"utterance": "Sorry, I don't know that one."}}
+{"type": "pause", "ms": 2500}

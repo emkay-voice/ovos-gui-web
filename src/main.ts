@@ -71,7 +71,7 @@ async function demoFrames() {
   // ?demo=player plays one recording (public/demo/<name>.jsonl) instead of them all
   // the demo shows a day with a voice assistant; visage's full recording of every template is ?demo=full_demo
   const files = params.get('demo')?.split(',').filter((f) => /^[a-z0-9_]+$/.test(f)) || [
-    'tour', 'day', 'system_confirm', 'question_en', 'markdown', 'player', 'system_select',
+    'tour', 'day', 'system_confirm', 'question_en', 'markdown', 'player', 'system_select', 'expressions',
   ];
   const texts = await Promise.all(files.map((f) => fetch(`${base}demo/${f}.jsonl`).then((r) => r.text())));
   const now = Date.now() / 1000;
@@ -153,7 +153,9 @@ function start() {
   const display = mount(root, {
     face,
     sessionId,
-    captions: params.get('captions') !== '0',
+    // the demo talks in speech bubbles, as Emkay does; captions (a line at the bottom) only when asked for
+    captions: bus || legacy ? params.get('captions') !== '0' : params.get('captions') === '1',
+    speech: (params.get('speech') as 'off' | 'long' | 'always' | null) ?? (bus || legacy ? 'long' : 'always'),
     onTalk: talk,
     onFault: say,
     onSent: (f) => toast(`Sent ${String(f.event ?? f.type)} ${JSON.stringify(f.data ?? {})}`),
@@ -211,7 +213,7 @@ function gallery(): boolean {
   const wide = one('wide', 1100, 640, 'follow');
   const fit = () => {
     // both side by side in the window, the phone as tall as there is room for
-    const room = window.innerHeight - (head.offsetHeight || 150) - 70;
+    const room = window.innerHeight - (head.offsetHeight || 150) - 100;
     const ps = Math.min(1, room / 800);
     const ws = Math.min(1, (window.innerWidth - 390 * ps - 150) / 1100, room / 640);
     phone.style.setProperty('--s', String(ps));
@@ -230,7 +232,26 @@ function gallery(): boolean {
   const row = document.createElement('main');
   row.className = 'gallery-row';
   row.append(phone, wide);
-  document.body.append(head, row);
+  // what is on the screens now, from the replay both play
+  const now = document.createElement('p');
+  now.className = 'gallery-now';
+  const listen = new BroadcastChannel(channel);
+  listen.onmessage = (e) => {
+    let f: { type?: string; template?: string; event_name?: string; data?: { name?: string; expect_response?: boolean } };
+    try {
+      f = JSON.parse(String(e.data?.frame ?? ''));
+    } catch {
+      return;
+    }
+    const said =
+      f.type === 'template' ? `A skill's page: ${f.template}` :
+      f.event_name === 'ovos.face.expression' && f.data?.name ? `Expression: ${f.data.name}` :
+      f.event_name === 'ovos.intent.unmatched' ? 'Nothing could answer: the face is sad for a moment' :
+      f.event_name === 'ovos.utterance.speak' ? (f.data?.expect_response ? 'A question, in a bubble' : 'What is said, in a speech bubble') :
+      f.event_name === 'ovos.listener.record.started' ? 'Listening' : '';
+    if (said) now.textContent = said;
+  };
+  document.body.append(head, row, now);
   document.getElementById('app')?.remove();
   fit();
   addEventListener('resize', fit);

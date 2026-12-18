@@ -131,6 +131,10 @@ const ease = (dt: number, ms: number) => 1 - Math.exp(-dt / ms);
 export class FaceController {
   mode: Mode = 'rest';
   sleeping = false;
+  /** Drowsy now: asleep for the host, or 'sleepy' for a while. */
+  get drowsy(): boolean {
+    return this.sleeping || this.now() < this.sleepyUntil;
+  }
   /** The room is dark: resting, the face sleeps fast (eyes shut, Zzz) until it is spoken to or it is light. */
   dark = false;
   /** When the face last began to rest (setMode), for its idle life. */
@@ -138,6 +142,10 @@ export class FaceController {
   private blinkUntil = 0;
   private wideUntil = 0;
   private happyUntil = 0;
+  /** 'sleepy' with seconds: drowsy until then, and awake again after (sleeping stays for the host's own sleep). */
+  private sleepyUntil = 0;
+  /** 'waiting' with seconds: the spinning highlight until then. */
+  private waitingUntil = 0;
   private thinkingSince = 0;
   private pose: Pose | null = null;
   private poseUntil = 0;
@@ -197,15 +205,21 @@ export class FaceController {
     const hold = typeof seconds === 'number' && seconds > 0 ? Math.min(seconds * 1000, POSE_MAX) : 0;
     if (name === 'rest') {
       this.pose = null;
-      this.happyUntil = this.wideUntil = 0;
+      this.happyUntil = this.wideUntil = this.sleepyUntil = this.waitingUntil = 0;
       this.sleeping = false;
     } else if (name === 'blink') this.blink();
     else if (name === 'surprised') this.widen(hold || SURPRISED_FOR);
     else if (name === 'waiting') {
-      // waiting from the start: the highlight spins round the eyes at once
-      this.mode = 'thinking';
-      this.thinkingSince = now - WAITING_AFTER;
-    } else if (name === 'sleepy') this.sleeping = true;
+      // waiting from the start: the highlight spins round the eyes at once – for its seconds, or until thinking ends
+      if (hold) this.waitingUntil = now + hold;
+      else {
+        this.mode = 'thinking';
+        this.thinkingSince = now - WAITING_AFTER;
+      }
+    } else if (name === 'sleepy') {
+      if (hold) this.sleepyUntil = now + hold;
+      else this.sleeping = true;
+    }
     else if (name === 'happy') this.happyUntil = now + (hold || HAPPY_FOR);
     else {
       this.pose = POSES[name];
@@ -221,7 +235,7 @@ export class FaceController {
    */
   idle(r = Math.random(), r2 = Math.random()): IdleGesture | null {
     const now = this.now();
-    if (this.mode !== 'rest' || this.sleeping || this.dark || this.endsAt() !== Infinity) return null;
+    if (this.mode !== 'rest' || this.drowsy || this.dark || this.endsAt() !== Infinity) return null;
     const g = idleGesture(now - this.restSince, r);
     if (!g) return null;
     if (g === 'double-blink') this.blink();
@@ -251,7 +265,7 @@ export class FaceController {
   /** When the next held expression ends (so a resting face wakes to let it go), or Infinity. */
   endsAt(): number {
     const now = this.now();
-    const ends = [this.happyUntil, this.wideUntil, this.poseUntil, this.blinkUntil, this.sheetUntil].filter((t) => t > now);
+    const ends = [this.happyUntil, this.wideUntil, this.poseUntil, this.blinkUntil, this.sheetUntil, this.sleepyUntil, this.waitingUntil].filter((t) => t > now);
     return ends.length ? Math.min(...ends) : Infinity;
   }
 
@@ -267,23 +281,23 @@ export class FaceController {
 
   /** Fast asleep: dark (or OVOS asleep) and resting, nothing else held. */
   get asleep(): boolean {
-    return (this.dark || this.sleeping) && this.mode === 'rest' && !this.posed && !this.sheetFace && this.now() >= this.happyUntil;
+    return (this.dark || this.drowsy) && this.mode === 'rest' && !this.posed && !this.sheetFace && this.now() >= this.happyUntil;
   }
 
   get targetEyeOpen(): number {
-    if (this.now() < this.blinkUntil || this.sleeping || this.asleep) return CLOSED_EYE;
+    if (this.now() < this.blinkUntil || this.drowsy || this.asleep) return CLOSED_EYE;
     return this.mode === 'thinking' ? THINKING_EYE : 1;
   }
 
   /** Expressive eyes: the lid closes to blink and droops when sleeping. */
   get targetLid(): number {
     if (this.now() < this.blinkUntil || this.asleep) return 1;
-    return Math.max(this.sleeping ? SLEEPY_LID : 0, this.posed?.lid ?? 0);
+    return Math.max(this.drowsy ? SLEEPY_LID : 0, this.posed?.lid ?? 0);
   }
 
   /** True once thinking has gone on long enough to count as waiting. */
   get waiting(): boolean {
-    return this.mode === 'thinking' && this.now() - this.thinkingSince >= WAITING_AFTER;
+    return (this.mode === 'thinking' && this.now() - this.thinkingSince >= WAITING_AFTER) || this.now() < this.waitingUntil;
   }
 
   get targetLook(): [number, number] {
@@ -445,7 +459,7 @@ export class FaceView {
     this.lastSheet = this.sheetFor();
     const elapsed = (performance.now() - this.start) / 1000;
     if (this.still)
-      return { ...common, eyeOpen: c.targetEyeOpen, eyeScale: 1, lips: MOUTHS[code], elapsed: 0, lid: c.asleep ? 1 : c.sleeping ? SLEEPY_LID : 0, look: c.targetLook, glint: null, happy: c.targetHappy, frown: c.targetFrown, sheet: this.sheetFor(), asleep: c.asleep };
+      return { ...common, eyeOpen: c.targetEyeOpen, eyeScale: 1, lips: MOUTHS[code], elapsed: 0, lid: c.asleep ? 1 : c.drowsy ? SLEEPY_LID : 0, look: c.targetLook, glint: null, happy: c.targetHappy, frown: c.targetFrown, sheet: this.sheetFor(), asleep: c.asleep };
     const glint = c.waiting ? -Math.PI / 2 + ((elapsed / GLINT_TURN) % 1) * Math.PI * 2 : null;
     return { ...common, eyeOpen: this.eyeOpen, eyeScale: this.eyeScale, lips: this.lips, elapsed, lid: this.lid, look: this.look, glint, happy: this.happy, frown: this.frown, sheet: this.sheetFor(), asleep: c.asleep && this.lid > 0.9 };
   }
