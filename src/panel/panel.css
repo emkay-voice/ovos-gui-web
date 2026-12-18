@@ -111,3 +111,15 @@
 /* a tile is a rounded card, not a pill – a page's round buttons (.gui1-display .page button) must not make it a
    circle that cuts its name off; the name breaks between words, a long word hyphenated */
 .cp-menu button.cp-tile, .gui1-display .page .cp-menu button.cp-tile { border-radius: 22px; padding: 12px 10px; }
+
+/* the panel's whole menu as a list: a card per group, a row per page – icon, name, › – all the same height */
+.cp-menu .cp-list { display: flex; flex-direction: column; background: var(--cp-card); border: 1px solid var(--cp-line); border-radius: 16px; overflow: hidden; }
+.cp-menu button.cp-row, .gui1-display .page .cp-menu button.cp-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 8px 14px;
+  font: inherit; color: var(--cp-ink); background: transparent; border: 0; border-radius: 0; text-align: start; cursor: pointer; }
+.cp-menu .cp-row + .cp-row { border-top: 1px solid var(--cp-line); }
+.cp-menu .cp-row:hover, .cp-menu .cp-row:focus-visible { background: color-mix(in srgb, var(--cp-accent) 14%, transparent); outline: none; }
+.cp-menu .cp-row .cp-icon { flex: none; width: 24px; height: 24px; }
+.cp-menu .cp-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cp-menu .cp-row .cp-name, .cp-menu .cp-row .cp-from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; hyphens: none; }
+.cp-menu .cp-row .cp-name { font-weight: 550; }
+.cp-menu .cp-go { flex: none; color: var(--cp-muted); font-size: 1.4em; line-height: 1; }

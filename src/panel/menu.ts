@@ -79,18 +79,29 @@ export function menuOf(client: PanelClient, nav: PanelNav, strings: Record<strin
     h.textContent = opts.title;
     root.append(h);
   }
+  // a row each – icon, name and › on one line, all the same height; a name too long for it ends in …
+  // (the whole of it is the row's title) – the panel's menu is large, and read as a list
   const tile = (p: PanelNavPage) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'cp-tile';
+    b.className = 'cp-row';
     b.dataset.page = p.id;
-    b.append(iconEl(client, p.icon), nameEl(t(p.key, p.label ?? p.id)));
+    const name = t(p.key, p.label ?? p.id);
+    b.title = p.from ? `${name} – ${p.from}` : name;
+    const text = document.createElement('span');
+    text.className = 'cp-row-text';
+    text.append(nameEl(name));
     if (p.from) {
       const from = document.createElement('span');
       from.className = 'cp-from';
       from.textContent = p.from;
-      b.append(from);
+      text.append(from);
     }
+    const go = document.createElement('span');
+    go.className = 'cp-go';
+    go.setAttribute('aria-hidden', 'true');
+    go.textContent = '›';
+    b.append(iconEl(client, p.icon), text, go);
     b.addEventListener('click', () => opts.onOpen(p));
     return b;
   };
@@ -98,7 +109,7 @@ export function menuOf(client: PanelClient, nav: PanelNav, strings: Record<strin
     const g = document.createElement('section');
     g.className = 'cp-group';
     const grid = document.createElement('div');
-    grid.className = 'cp-tiles';
+    grid.className = 'cp-list';
     for (const p of pages) grid.append(tile(p));
     if (heading) {
       const h = document.createElement('h2');
