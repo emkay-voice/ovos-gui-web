@@ -22,6 +22,7 @@ export const COMMON: Record<string, string> = {
   'common.upload.big': 'The file is larger than {mb} MB.', 'common.upload.busy': 'Sending …',
   'common.all': 'All', 'common.advanced': 'Advanced', 'common.yes': 'Yes',
   'common.locked': 'The settings are locked. Unlock them to change this.', 'common.unlock': 'Unlock',
+  'common.job.details': 'What it did',
   'common.lock.pass': 'Passphrase',
   'common.lock.optional': 'Optional. With one, the file can only be opened with it – it is locked here in your browser, and the device never sees it.',
   'common.lock.required': 'Needed. The file is locked here in your browser, and the device never sees it.',
@@ -409,6 +410,55 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
       refreshers.push(() => void load());
       void load();
       every(block.refresh, () => void load());
+      return card;
+    },
+    job(block) {
+      // a long task and how far it is: running, a bar and its last lines; then how it went. Asked every second
+      // while it runs and every five seconds otherwise, so one started elsewhere shows too
+      const card = section(block);
+      card.classList.add('cp-job');
+      const line = el('p');
+      const bar = document.createElement('progress');
+      bar.max = 100;
+      const log = el('details') as HTMLDetailsElement;
+      const pre = el('pre');
+      log.append(el('summary', '', t('common.job.details')), pre);
+      card.append(line, bar, log);
+      card.hidden = true;
+      let state = 'idle';
+      let asked = 0;
+      const load = () => {
+        asked = Date.now();
+        return client
+          .post(id, '/query', { ref: block.ref, params })
+          .then((answer) => {
+            const data = (answer ?? {}) as { state?: string; text?: string; progress?: number | null; lines?: string[] };
+            const now = data.state || 'idle';
+            const idle = now === 'idle';
+            card.hidden = idle && !block.empty;
+            line.className = now === 'failed' ? 'cp-msg bad' : now === 'done' ? 'cp-msg ok' : '';
+            line.textContent = idle ? (block.empty ? t(block.empty as Label) : '') : fill(t(data.text ?? ''), data);
+            bar.hidden = now !== 'running';
+            if (typeof data.progress === 'number') bar.value = data.progress;
+            else bar.removeAttribute('value');
+            const lines = data.lines ?? [];
+            log.hidden = !lines.length;
+            pre.textContent = lines.join('\n');
+            // a task that just ended: the page's other blocks show what it changed
+            if (state === 'running' && now !== 'running') reloadAll();
+            state = now;
+          })
+          .catch(() => {
+            card.hidden = true;
+          });
+      };
+      refreshers.push(() => {
+        if (state !== 'running') void load();
+      });
+      void load();
+      timers.push(setInterval(() => {
+        if (Date.now() - asked >= (state === 'running' ? 1000 : 5000)) void load();
+      }, 1000));
       return card;
     },
     actions(block) {

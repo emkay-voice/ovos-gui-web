@@ -230,7 +230,7 @@ is spoken to. OVOS' own sleep (`recognizer_loop:sleep`, naptime) looks the same.
 
 The pages a skill or plugin describes for [ovos-control-panel](https://github.com/OpenVoiceOS/ovos-control-panel)
 (`controlpanel.json`, format 1) are data, so the screen can draw them too, in its own look – the same blocks (text,
-status, list, actions, form, choice, upload, module, qr, provider), the same requests and the same rules as the
+status, list, actions, form, choice, upload, module, qr, provider, job), the same requests and the same rules as the
 panel's own page, through the panel's API ([for other user interfaces](https://github.com/OpenVoiceOS/ovos-control-panel/blob/main/docs/for-other-uis.md)).
 A host's own menus and windows can be such pages too: a distribution adds its settings as pages, and the screen draws
 them without knowing whose they are.

@@ -146,6 +146,27 @@ describe('a described page on the screen', () => {
     expect(asked.at(-1)).toEqual({ how: 'post', path: '/form', body: { ref: 'b2.form', values: { synth: 'builtin', port: 'Out 1', loud: 0.5 } } });
   });
 
+  it('a job: how far a long task is, its last lines folded, and how it went', async () => {
+    const answers: Record<string, unknown> = {
+      '/query b0': { state: 'running', text: 'job.install.running', package: 'ovos-x', progress: null, lines: ['Collecting ovos-x'] },
+    };
+    const { client } = fake(answers);
+    const d = drawPanelPage(client, page([{ type: 'job', ref: 'b0', query: 'ovos.p.job' }], { 'job.install.running': 'Installing {package} …', 'job.install.done': '{package} is installed.' }), { lang: 'en' });
+    await flush();
+    const card = d.el.querySelector('.cp-job') as HTMLElement;
+    expect(card.hidden).toBe(false);
+    expect(card.querySelector('p')!.textContent).toBe('Installing ovos-x …');
+    expect((card.querySelector('progress') as HTMLProgressElement).hidden).toBe(false);
+    expect(card.querySelector('pre')!.textContent).toBe('Collecting ovos-x');
+    answers['/query b0'] = { state: 'done', text: 'job.install.done', package: 'ovos-x', lines: [] };
+    d.reload();
+    await flush();
+    // a running job is asked by its timer, not by a reload
+    expect(card.querySelector('p')!.textContent).toBe('Installing ovos-x …');
+    answers['/query b0'] = { state: 'idle' };
+    d.stop();
+  });
+
   it('a text with a link: under it, opened outside the screen, http(s) only', () => {
     const { client } = fake();
     const d = drawPanelPage(client, page([
