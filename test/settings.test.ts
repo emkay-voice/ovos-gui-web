@@ -39,7 +39,7 @@ function setup(extra: Partial<Parameters<typeof createSettings>[1]> = {}) {
     download: () => Promise.resolve({ blob: new Blob(['x']), name: 'x' }),
     nav: () => Promise.resolve(nav),
     strings: () => Promise.resolve({}),
-    url: (p) => `/panel/${p}`,
+    url: (p: string) => `/panel/${p}`,
   } as unknown as PanelClient;
   const mine = vi.fn();
   const openFrame = vi.fn();
