@@ -262,6 +262,9 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   step back with the face staying at the side, full screen and installing done in the tap, and a page the screen
   can't draw handed to the host. The same for every host; a host gives its lock, its look for a tile and tiles and
   pages of its own (#8).
+- **A distribution's look**: the settings shell wears the panel's `webui.branding` (`/static/branding.json`): the
+  dark colours on the screen's own variables (bg, card, ink, muted, line, accent, ok, warn, bad), only plain colour
+  values. `display.brand(...)` for a host that brands it itself (`brand: false`).
 - **Corners as data** (`settings.corners([...])`): which button sits in which of the shell's places and what it
   opens – `"settings"` (⚙), `"menu"` (the whole menu), `"page:<id>"` or `"pages:<id>,<id>"` – as JSON a host or a
   distribution can keep in its configuration, e.g. `{"slot": "top-right", "open": "settings", "icon": "⚙"}`. A host

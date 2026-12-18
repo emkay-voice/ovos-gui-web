@@ -73,6 +73,8 @@ export interface PanelClient {
   strings(lang: string): Promise<Record<string, string>>;
   /** An address under the panel (a page's pictures, a menu icon, the QR library). */
   url(path: string): string;
+  /** The distribution's name, logo and colours (webui.branding), when the panel says them (/static/branding.json). */
+  branding?(): Promise<{ name?: string; logo?: string | null; colors?: Record<string, string>; colors_dark?: Record<string, string> } | null>;
 }
 
 export interface HttpPanelOptions {
@@ -133,6 +135,11 @@ export function httpPanel(base: string, opts: HttpPanelOptions = {}): PanelClien
         });
       navCache.catch(() => (navCache = null));
       return navCache;
+    },
+    branding() {
+      return go(url('static/branding.json'))
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
     },
     strings(lang) {
       const short = lang.toLowerCase().split(/[-_]/)[0] || 'en';

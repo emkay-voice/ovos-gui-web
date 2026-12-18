@@ -13,6 +13,7 @@ function setup(extra: Partial<Parameters<typeof createSettings>[1]> = {}) {
       return () => {};
     },
     closePage: vi.fn(),
+    brand: vi.fn(),
     shell: {
       placed: [] as [string, HTMLElement][],
       place(slot: string, el: HTMLElement) { this.placed.push([slot, el]); return () => { this.placed.splice(this.placed.findIndex((p) => p[1] === el), 1); }; },
@@ -49,6 +50,7 @@ function setup(extra: Partial<Parameters<typeof createSettings>[1]> = {}) {
     download: () => Promise.resolve({ blob: new Blob(['x']), name: 'x' }),
     nav: () => Promise.resolve(nav),
     strings: () => Promise.resolve({}),
+    branding: () => Promise.resolve({ name: 'My Distro', colors_dark: { accent: '#ff8800' } }),
     url: (p: string) => `/panel/${p}`,
   } as unknown as PanelClient;
   const mine = vi.fn();
@@ -140,5 +142,11 @@ describe('the settings shell', () => {
     expect(mine).toHaveBeenCalled();
     remove();
     expect(placed.length).toBe(0);
+  });
+
+  it('wears the distribution’s look from the panel', async () => {
+    const { display } = setup();
+    await flush();
+    expect((display as unknown as { brand: ReturnType<typeof vi.fn> }).brand).toHaveBeenCalledWith({ name: 'My Distro', colors_dark: { accent: '#ff8800' } });
   });
 });

@@ -80,6 +80,8 @@ export interface Display {
   setMotion(motion: 'full' | 'cut'): void;
   /** The places around the page for the host's own icons and bars (corners, top, bottom); they set the free edges. */
   shell: Shell;
+  /** A distribution's own colours (its theme's variables: bg, card, ink, muted, line, accent, ok, bad …) and name. */
+  brand(b: Branding | null): void;
   stop(): void;
 }
 
@@ -89,6 +91,15 @@ export interface Display {
  */
 export const SCREENSAVERS = new Set(['ovos-skill-hygge.emkay-voice', 'ovos-skill-photo-frame.emkay-voice']);
 const PEEK_MS = 4000;
+
+/** A distribution's look (the control panel's webui.branding, /static/branding.json); the screen is dark, so it wears colors_dark. */
+export interface Branding {
+  name?: string;
+  logo?: string | null;
+  colors?: Record<string, string>;
+  colors_dark?: Record<string, string>;
+}
+const BRAND_VARS = ['bg', 'card', 'ink', 'muted', 'line', 'accent', 'ok', 'warn', 'bad'];
 
 export function mount(root: HTMLElement, options: DisplayOptions): Display {
   const canvas = h('canvas', { 'aria-hidden': 'true' }) as HTMLCanvasElement;
@@ -592,6 +603,15 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       return spec;
     },
     shell,
+    brand(b) {
+      for (const k of BRAND_VARS) display.style.removeProperty(`--${k}`);
+      if (!b) return;
+      for (const [k, v] of Object.entries(b.colors_dark ?? {})) {
+        // only the theme's own variables, and only a plain colour: nothing else reaches the style
+        if (BRAND_VARS.includes(k) && /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla)\(\s*[0-9.%\s,/]+\))$/i.test(v)) display.style.setProperty(`--${k}`, v);
+      }
+      if (b.name) display.dataset.brand = b.name;
+    },
     setMotion: (motion: 'full' | 'cut') => {
       view.forceStill = motion === 'cut';
       view.sync();

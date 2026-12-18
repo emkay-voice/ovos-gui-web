@@ -100,6 +100,8 @@ export interface SettingsOptions {
   fullscreen?: (on: boolean) => void | Promise<void>;
   /** Install as an app, in the tap; default: the browser's offer (beforeinstallprompt), when it made one. */
   install?: () => Promise<unknown>;
+  /** Wear the distribution's colours from the panel (webui.branding); default true. False when the host brands it. */
+  brand?: boolean;
 }
 
 export interface Settings {
@@ -136,6 +138,8 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
     drawn = [];
   };
   lock.onChange?.(() => drawn.forEach((d) => d.lockChanged()));
+  // the distribution's own look: the panel's webui.branding, the same colours its own pages wear
+  if (opts.brand !== false) void opts.panel.branding?.().then((b) => b && display.brand?.(b));
 
   const onTap: DrawOptions['onTap'] = (send, info) => {
     if (opts.onTap?.(send, info) === true) return true;

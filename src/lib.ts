@@ -7,7 +7,7 @@ import './display.css';
 import './panel/panel.css';
 
 export { mount } from './display';
-export type { Display, DisplayOptions } from './display';
+export type { Branding, Display, DisplayOptions } from './display';
 export { Gui1Client, WebSocketTransport } from './gui1/client';
 export type { Transport } from './gui1/client';
 export { LegacyBridge, LegacyState, SocketChannel, legacyOverNetwork, templateOf } from './gui1/legacy';
