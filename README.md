@@ -267,7 +267,8 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   values. `display.brand(...)` for a host that brands it itself (`brand: false`).
 - **The Screen page** (`python/`, the `ovos-gui-web` package): installed beside the control panel (and named in its
   `webui.pages.packages`), the panel has a page for how the screen looks – the face, speech bubbles, screensavers and
-  the night. The screen answers it itself on the bus (`ovos.gui-web.screen.get` / `.set`) and keeps the settings in
+  the night – the same page as ovos-gui-tui's (id `screen`, #9). The screen answers it itself on the bus
+  (`ovos.screen.settings.get` / `.set`) and keeps the settings in
   the browser on the device, or a host keeps them (`DisplayOptions.screen`). Without a host's, the screen also does
   the night itself: the face sleeps between the two times once nothing has happened for ten minutes.
 - **Corners as data** (`settings.corners([...])`): which button sits in which of the shell's places and what it

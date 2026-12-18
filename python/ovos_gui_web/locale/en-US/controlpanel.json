@@ -1,10 +1,10 @@
 {
- "gw.title": "Screen",
- "gw.intro": "How the screen looks: its face, speech bubbles, screensavers and when it sleeps. Kept in the browser on this device.",
- "gw.face": "Face",
- "gw.speech": "Speech bubbles: show what is said",
- "gw.savers": "Screensavers fill the screen",
- "gw.sleep": "Sleep at night (when nothing happens for 10 minutes)",
- "gw.from": "From",
- "gw.to": "To"
+ "screen.title": "Screen",
+ "screen.intro": "How the screen looks: its face, speech bubbles, screensavers and when it sleeps.",
+ "screen.face": "Face",
+ "screen.speech": "Speech bubbles: show what is said",
+ "screen.savers": "Screensavers fill the screen",
+ "screen.sleep": "Sleep at night (when nothing happens for 10 minutes)",
+ "screen.from": "From",
+ "screen.to": "To"
 }

@@ -1,10 +1,10 @@
 {
- "gw.title": "Scherm",
- "gw.intro": "Hoe het scherm eruitziet: het gezicht, tekstballonnen, schermbeveiligers en wanneer het slaapt. Bewaard in de browser op dit apparaat.",
- "gw.face": "Gezicht",
- "gw.speech": "Tekstballonnen: laat zien wat er gezegd wordt",
- "gw.savers": "Schermbeveiligingen vullen het hele scherm",
- "gw.sleep": "'s Nachts slapen (als er 10 minuten niets gebeurt)",
- "gw.from": "Van",
- "gw.to": "Tot"
+ "screen.title": "Scherm",
+ "screen.intro": "Hoe het scherm eruitziet: het gezicht, tekstballonnen, schermbeveiligers en wanneer het slaapt.",
+ "screen.face": "Gezicht",
+ "screen.speech": "Tekstballonnen: laat zien wat er gezegd wordt",
+ "screen.savers": "Schermbeveiligingen vullen het hele scherm",
+ "screen.sleep": "'s Nachts slapen (als er 10 minuten niets gebeurt)",
+ "screen.from": "Van",
+ "screen.to": "Tot"
 }

@@ -1,10 +1,10 @@
 {
- "gw.title": "Ecrã",
- "gw.intro": "Como fica o ecrã: a cara, os balões de fala, as proteções de ecrã e quando dorme. Guardado no navegador deste dispositivo.",
- "gw.face": "Rosto",
- "gw.speech": "Balões de fala: mostrar o que é dito",
- "gw.savers": "As proteções de ecrã ocupam todo o ecrã",
- "gw.sleep": "Dormir à noite (quando nada acontece durante 10 minutos)",
- "gw.from": "Das",
- "gw.to": "Às"
+ "screen.title": "Ecrã",
+ "screen.intro": "Como fica o ecrã: a cara, os balões de fala, as proteções de ecrã e quando dorme.",
+ "screen.face": "Rosto",
+ "screen.speech": "Balões de fala: mostrar o que é dito",
+ "screen.savers": "As proteções de ecrã ocupam todo o ecrã",
+ "screen.sleep": "Dormir à noite (quando nada acontece durante 10 minutos)",
+ "screen.from": "Das",
+ "screen.to": "Às"
 }

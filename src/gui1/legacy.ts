@@ -22,8 +22,8 @@ export interface Channel {
 
 const ACTIVE = 'mycroft.system.active_skills';
 /** The face over the bus (face/spec.ts): what the screen hears, and what it may say back. */
-const FACE_ASKS = /^((ovos|visage)\.face\.(set|get|picker)|ovos\.gui-web\.screen\.(get|set))$/;
-const FACE_ANSWERS = /^((ovos|visage)\.face\.(state|set\.response|get\.response)|ovos\.gui-web\.screen\.(get|set)\.response)$/;
+const FACE_ASKS = /^((ovos|visage)\.face\.(set|get|picker)|ovos\.screen\.settings\.(get|set))$/;
+const FACE_ANSWERS = /^((ovos|visage)\.face\.(state|set\.response|get\.response)|ovos\.screen\.settings\.(get|set)\.response)$/;
 const FOCUS = 'page_gained_focus';
 
 /** Legacy page names for the gui-1.md 3.4 templates (ovos-bus-client's frames and the legacy QML plugin's files). */

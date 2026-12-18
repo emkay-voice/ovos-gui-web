@@ -1,10 +1,10 @@
 {
- "gw.title": "Tela",
- "gw.intro": "Como fica a tela: o rosto, os balões de fala, os protetores de tela e quando ela dorme. Guardado no navegador deste dispositivo.",
- "gw.face": "Rosto",
- "gw.speech": "Balões de fala: mostrar o que é dito",
- "gw.savers": "Os protetores de tela ocupam a tela inteira",
- "gw.sleep": "Dormir à noite (quando nada acontece por 10 minutos)",
- "gw.from": "De",
- "gw.to": "Até"
+ "screen.title": "Tela",
+ "screen.intro": "Como fica a tela: o rosto, os balões de fala, os protetores de tela e quando ela dorme.",
+ "screen.face": "Rosto",
+ "screen.speech": "Balões de fala: mostrar o que é dito",
+ "screen.savers": "Os protetores de tela ocupam a tela inteira",
+ "screen.sleep": "Dormir à noite (quando nada acontece por 10 minutos)",
+ "screen.from": "De",
+ "screen.to": "Até"
 }

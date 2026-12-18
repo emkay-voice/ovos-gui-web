@@ -1,6 +1,7 @@
 /**
  * The screen's own settings (#8, step 4): the face, speech bubbles, screensavers and when it sleeps at night – the
- * control panel's "Screen" page, answered by the screen itself on the bus (ovos.gui-web.screen.get / .set), so every
+ * control panel's "Screen" page, answered by the screen itself on the bus (ovos.screen.settings.get / .set – the
+ * same page and topics as ovos-gui-tui, #9), so every
  * OVOS with ovos-gui-web has the page, not only Emkay. The page itself is ovos-gui-web's (python/, controlpanel.json).
  *
  * The settings are kept in the browser on the device (a host may keep them itself: DisplayOptions.screen).
@@ -25,7 +26,7 @@ export interface ScreenStore {
   set(changes: Partial<ScreenSettings>): void | Promise<void>;
 }
 
-export const SCREEN_PREFIX = 'ovos.gui-web.screen.';
+export const SCREEN_PREFIX = 'ovos.screen.settings.';
 const KEY = 'ovos-gui-web.screen';
 const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 

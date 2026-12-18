@@ -1,10 +1,10 @@
 {
- "gw.title": "Schermo",
- "gw.intro": "Come appare lo schermo: il volto, i fumetti, i salvaschermo e quando dorme. Salvato nel browser di questo dispositivo.",
- "gw.face": "Volto",
- "gw.speech": "Fumetti: mostra ciò che viene detto",
- "gw.savers": "Gli screensaver riempiono tutto lo schermo",
- "gw.sleep": "Dormire di notte (se non succede nulla per 10 minuti)",
- "gw.from": "Dalle",
- "gw.to": "Alle"
+ "screen.title": "Schermo",
+ "screen.intro": "Come appare lo schermo: il volto, i fumetti, i salvaschermo e quando dorme.",
+ "screen.face": "Volto",
+ "screen.speech": "Fumetti: mostra ciò che viene detto",
+ "screen.savers": "Gli screensaver riempiono tutto lo schermo",
+ "screen.sleep": "Dormire di notte (se non succede nulla per 10 minuti)",
+ "screen.from": "Dalle",
+ "screen.to": "Alle"
 }

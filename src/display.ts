@@ -43,7 +43,7 @@ export interface DisplayOptions {
   onFaceChange?: (spec: FaceSpec) => void;
   /**
    * The screen's own settings (face, speech bubbles, screensavers, night), as the control panel's Screen page asks
-   * for them on the bus (ovos.gui-web.screen.*): a host that keeps them itself gives them here; without one the
+   * for them on the bus (ovos.screen.settings.*): a host that keeps them itself gives them here; without one the
    * screen keeps them in the browser and does the night itself.
    */
   screen?: ScreenStore;
