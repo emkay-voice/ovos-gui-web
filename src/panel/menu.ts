@@ -48,7 +48,19 @@ export function iconUrl(client: PanelClient, icon: string | null | undefined): s
   return client.url(path).replace(/"/g, '%22');
 }
 
-const MENU_WORDS: Record<string, string> = { 'nav.advanced': 'Advanced', 'nav.pinned': 'Pinned' };
+const MENU_WORDS: Record<string, string> = { 'nav.advanced': 'Advanced', 'nav.group.favourites': 'Favourites' };
+
+/**
+ * An address for a CSS custom property: absolute, since a relative url() in a property is read against the
+ * stylesheet that uses it (ovos-gui-web.css), not the page – the panel's own icons were missing for that.
+ */
+const absolute = (url: string) => {
+  try {
+    return new URL(url, document.baseURI).href.replace(/"/g, '%22');
+  } catch {
+    return url;
+  }
+};
 
 /** The menu, read from the panel and drawn. */
 export async function drawPanelMenu(client: PanelClient, opts: MenuOptions): Promise<HTMLElement> {
@@ -61,6 +73,7 @@ export function menuOf(client: PanelClient, nav: PanelNav, strings: Record<strin
   const t = (key: string | undefined, fallback = '') => (key && (strings[key] ?? MENU_WORDS[key])) || fallback || key || '';
   const root = document.createElement('nav');
   root.className = 'cp-menu';
+  root.lang = opts.lang; // a long word is hyphenated in its own language, not broken anywhere
   if (opts.title) {
     const h = document.createElement('h1');
     h.textContent = opts.title;
@@ -84,22 +97,27 @@ export function menuOf(client: PanelClient, nav: PanelNav, strings: Record<strin
   const groupEl = (heading: string, pages: PanelNavPage[]) => {
     const g = document.createElement('section');
     g.className = 'cp-group';
-    const h = document.createElement('h2');
-    h.textContent = heading;
     const grid = document.createElement('div');
     grid.className = 'cp-tiles';
     for (const p of pages) grid.append(tile(p));
-    g.append(h, grid);
+    if (heading) {
+      const h = document.createElement('h2');
+      h.textContent = heading;
+      g.append(h);
+    }
+    g.append(grid);
     return g;
   };
   const byId = new Map(nav.pages.map((p) => [p.id, p]));
   const pinned = (nav.pinned ?? []).map((id) => byId.get(id)).filter((p): p is PanelNavPage => !!p);
-  if (pinned.length) root.append(groupEl(t('nav.pinned', 'Pinned'), pinned));
+  // the panel's favourites (webui.pages.pinned), headed as the panel heads them
+  if (pinned.length) root.append(groupEl(t('nav.group.favourites', 'Favourites'), pinned));
   let more: HTMLDetailsElement | null = null;
   for (const g of nav.groups) {
     const pages = nav.pages.filter((p) => p.group === g.id);
     if (!pages.length) continue;
-    const el = groupEl(t(g.key ?? `nav.group.${g.id}`, g.label ?? g.id), pages);
+    // the panel's own everyday pages have no heading in its menu either
+    const el = groupEl(g.id === 'everyday' ? '' : t(g.key ?? `nav.group.${g.id}`, g.label ?? g.id), pages);
     if (g.level === 'advanced') {
       if (!more) {
         more = document.createElement('details');
@@ -125,7 +143,7 @@ function iconEl(client: PanelClient, icon: string | null | undefined, image?: st
   }
   const el = document.createElement('span');
   el.className = 'cp-icon';
-  el.style.setProperty('--icon', `url("${iconUrl(client, icon)}")`);
+  el.style.setProperty('--icon', `url("${absolute(iconUrl(client, icon))}")`);
   return el;
 }
 
@@ -150,6 +168,7 @@ export function pinnedOf(client: PanelClient, nav: PanelNav, strings: Record<str
   const t = (key: string | undefined, fallback = '') => (key && strings[key]) || fallback || key || '';
   const root = document.createElement('nav');
   root.className = 'cp-menu cp-pinned';
+  root.lang = opts.lang;
   if (opts.title) {
     const h = document.createElement('h1');
     h.textContent = opts.title;

@@ -260,7 +260,7 @@ describe('the panel’s menu', () => {
     };
     const m = menuOf(client, nav, { 'nav.group.music': 'Musik', 'jamband.title': 'Jamband' }, { lang: 'da', onOpen });
     const headings = [...m.querySelectorAll('h2')].map((h) => h.textContent);
-    expect(headings).toEqual(['Pinned', 'Musik', 'Device']);
+    expect(headings).toEqual(['Favourites', 'Musik', 'Device']);
     expect(m.querySelector('details.cp-more')?.textContent).toContain('Sound');
     expect((m.querySelector('[data-page=jamband] .cp-icon') as HTMLElement).style.getPropertyValue('--icon')).toContain('/panel/pages/jamband/icon.svg');
     (m.querySelector('.cp-group:nth-of-type(2) [data-page=jamband]') as HTMLButtonElement).click();

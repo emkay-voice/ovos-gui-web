@@ -89,7 +89,7 @@
 .cp-menu .cp-tile:hover, .cp-menu .cp-tile:focus-visible { border-color: var(--cp-accent); outline: none; }
 .cp-menu .cp-icon { width: 30px; height: 30px; background: var(--cp-ink); -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
 .cp-menu .cp-icon.none { background: none; -webkit-mask: none; mask: none; border: 2px solid var(--cp-line); border-radius: 8px; width: 24px; height: 24px; }
-.cp-menu .cp-name { font-weight: 600; overflow-wrap: anywhere; }
+.cp-menu .cp-name { font-weight: 600; overflow-wrap: break-word; hyphens: auto; line-height: 1.2; }
 .cp-menu .cp-from { font-size: .8em; color: var(--cp-muted); }
 .cp-menu details.cp-more[open] { display: flex; flex-direction: column; gap: 14px; }
 /* a row's name as a text box, with its button beside it */
@@ -107,3 +107,7 @@
 .cp-menu.cp-pinned .cp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; }
 @media (max-width: 340px) { .cp-menu.cp-pinned .cp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .cp-menu .cp-img { width: 40px; height: 40px; border-radius: 9px; }
+
+/* a tile is a rounded card, not a pill – a page's round buttons (.gui1-display .page button) must not make it a
+   circle that cuts its name off; the name breaks between words, a long word hyphenated */
+.cp-menu button.cp-tile, .gui1-display .page .cp-menu button.cp-tile { border-radius: 22px; padding: 12px 10px; }
