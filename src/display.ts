@@ -70,7 +70,7 @@ export interface Display {
    * Show a page of the host's own – a settings page, a control panel page – as a skill's page is: the face as the
    * badge, × at the top. It stays over the skills' pages until closed (×, a swipe sideways, closePage). Returns close.
    */
-  showPage(el: HTMLElement, opts?: { id?: string; title?: string; closeLabel?: string; onClose?: () => void }): () => void;
+  showPage(el: HTMLElement, opts?: { id?: string; title?: string; closeLabel?: string; onClose?: () => void; backLabel?: string; onBack?: () => void }): () => void;
   closePage(): void;
   /** The id of the host's page on the screen, or null. */
   readonly hostPage: string | null;
@@ -352,9 +352,11 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     refresh();
     was.onClose?.();
   };
-  const showHost = (el: HTMLElement, opts: { id?: string; title?: string; closeLabel?: string; onClose?: () => void } = {}) => {
+  const showHost = (el: HTMLElement, opts: { id?: string; title?: string; closeLabel?: string; onClose?: () => void; backLabel?: string; onBack?: () => void } = {}) => {
     const x = h('button', { class: 'host-x', 'aria-label': opts.closeLabel ?? 'Close', onclick: () => closeHost() }, '×');
-    const head = h('div', { class: 'host-head' }, opts.title ? h('h1', {}, opts.title) : h('span'), x);
+    // ‹ back to where it was opened from (a menu): the host says where; × closes it all
+    const back = opts.onBack ? h('button', { class: 'host-back', 'aria-label': opts.backLabel ?? 'Back', onclick: () => opts.onBack!() }, '‹') : null;
+    const head = h('div', { class: 'host-head' }, ...(back ? [back] : []), opts.title ? h('h1', {}, opts.title) : h('span'), x);
     const wrap = h('section', { class: 'page host-page', 'data-noswipe': '' }, head, el);
     // a tap on it (a button: "Start on the device") may start a skill, whose own page should then show
     wrap.addEventListener('pointerdown', () => (hostTapped = performance.now()), { capture: true });

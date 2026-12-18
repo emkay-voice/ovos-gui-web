@@ -255,7 +255,8 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
 - **On the screen like a skill's page**: `display.showPage(el, {title, onClose})` shows a page of the host's own – a
   panel page, a settings page – as a skill's page is shown, the face as the badge, × at the top; a tap on it doesn't
   listen, a swipe sideways closes it. A skill's page that comes right after a tap on it (*Start on the device*)
-  takes its place, so what was started is seen; otherwise skills' pages wait under it.
+  takes its place, so what was started is seen; otherwise skills' pages wait under it. With `onBack` there is a ‹
+  beside the title too, back to where the page was opened from (a menu) – the host says where.
 - **Locked**: `canChange()` says whether changes can be made now (the access token is there). While they can't,
   the buttons that need it are greyed out, with a bar on top that says so and `onUnlock` behind its button.
 - **Part of a page**: `only(block, index)` draws only some of a page's blocks – one part of a long page in a simple
