@@ -41,3 +41,5 @@ export async function faceOnly(canvas: HTMLCanvasElement, face = 'emkay'): Promi
   new _FaceView(canvas, controller, await _loadFace(face));
   return { express: (name, seconds) => controller.express(name, seconds), controller };
 }
+// the settings shell (#8): ⚙, the panel's menu and its pages on the screen, the same for every host
+export { createSettings, type Settings, type SettingsOptions, type SettingsLock, type SettingsTile, type SettingsWords, type PagePart } from './panel/settings';

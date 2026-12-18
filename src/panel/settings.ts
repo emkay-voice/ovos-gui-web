@@ -1,0 +1,246 @@
+/**
+ * The settings shell (#8): ⚙ and the control panel's pages on the screen, for any host – the same for Emkay and for
+ * everyone else who uses ovos-gui-web; a host only configures it.
+ *
+ *   ⚙ (open)        the pinned pages (webui.pages.pinned) as tiles, and last "All settings"
+ *   All settings    the panel's whole menu (menu), a row per page
+ *   a page          drawn on the screen (show, page); one the screen can't draw goes to the host (openFrame)
+ *
+ * ‹ goes one step back – from a page of the whole menu to the menu, from the menu or a ⚙ tile's page to ⚙ – and the
+ * new page takes the old one's place, so the face stays at the side. What the browser only allows in a tap (full
+ * screen, installing as an app) is done in the tap. A host gives its lock (may changes be made, unlock, the words),
+ * its own look for a tile, tiles and pages of its own; with none, the panel's answers say what is locked.
+ */
+import { type PanelClient, type PanelNavPage, type PanelBlock } from './client';
+import { type DrawOptions, type DrawnPage } from './draw';
+import { drawPanelMenu, drawPinnedMenu, openPanelPage, type TileLook } from './menu';
+import type { Display } from '../display';
+
+/** The shell's words; a host gives its own (in its language). */
+export interface SettingsWords {
+  settings: string;
+  all: string;
+  close: string;
+  back: string;
+}
+const WORDS: SettingsWords = { settings: 'Settings', all: 'All settings', close: 'Close', back: 'Back' };
+
+/** A part of the screen's page: a panel page, or some of its blocks. */
+export interface PagePart {
+  id: string;
+  only?: (block: PanelBlock, index: number) => boolean;
+}
+
+export interface SettingsLock {
+  /** Changes can be made now (the access token is there). */
+  canChange?: () => boolean;
+  /** The bar's button: unlock, or set a code. True when changes can be made after it. */
+  unlock?: () => Promise<boolean> | boolean;
+  /** Asked before what can't be drawn locked (the whole menu, a page in the host's frame): true to go on. */
+  allow?: () => Promise<boolean>;
+  /** The bar's words, when the host has its own ("Set a code first"). */
+  words?: () => { text?: string; button?: string };
+  /** Resolves once the lock knows how it stands. */
+  ready?: () => Promise<unknown>;
+  /** Called when the lock changes. */
+  onChange?: (fn: () => void) => void;
+}
+
+/** A ⚙ tile the host opens its own way, or shows in its own look. */
+export interface SettingsTile extends TileLook {
+  /** Opens it the host's way, in place of ⚙; without it, the page is drawn from the panel. */
+  open?: () => void;
+}
+
+export interface SettingsOptions {
+  panel: PanelClient;
+  lang: () => string;
+  words?: Partial<SettingsWords> | (() => Partial<SettingsWords>);
+  lock?: SettingsLock;
+  /** At most this many pinned pages on ⚙ (default 8). */
+  max?: number;
+  /** The look of a pinned page's tile, and how the host opens it; null for the panel's. */
+  tile?: (page: PanelNavPage) => SettingsTile | null | undefined;
+  /** ⚙'s last tile, the whole menu: the host's picture for it. */
+  allImage?: string;
+  /** Tiles of the host's own after the pinned ones (a developers' corner when it is on). */
+  extraTiles?: () => { label: string; image?: string; open: () => void }[];
+  /** Elements of the host's own above and below ⚙'s tiles (a lock bar, a storage line); `closed` when ⚙ closes. */
+  around?: () => { top?: HTMLElement[]; bottom?: HTMLElement[]; closed?: () => void };
+  /** Called before ⚙ is drawn: the host brings its tiles' looks up to date. */
+  beforeOpen?: () => void;
+  /** A page the screen can't draw (no controlpanel.json): the host opens it its own way, the panel in a frame. */
+  openFrame?: (path: string) => void;
+  /** Taps the host does itself, before the shell's own (DrawOptions.onTap). */
+  onTap?: DrawOptions['onTap'];
+  /** Full screen on or off, done in the tap; default: the document's own. */
+  fullscreen?: (on: boolean) => void | Promise<void>;
+  /** Install as an app, in the tap; default: the browser's offer (beforeinstallprompt), when it made one. */
+  install?: () => Promise<unknown>;
+}
+
+export interface Settings {
+  /** ⚙: the pinned pages and "All settings". False when it can't be drawn (the host shows its own). */
+  open(): Promise<boolean>;
+  /** The panel's whole menu. False when it can't be read. */
+  menu(): Promise<boolean>;
+  /** Pages (or parts of them) one under the other on one page; `extra`, the host's own, under them. */
+  show(id: string, title: string, parts: PagePart[], extra?: HTMLElement | null, closed?: () => void): Promise<void>;
+  /** A page of the menu: drawn, or – not a described page – the host's frame. `back` for ‹. */
+  page(p: PanelNavPage, back?: () => void): Promise<void>;
+  /** Ask the pages on the screen again. */
+  redraw(): void;
+}
+
+/** The browser's offer to install, kept from when it came (it comes once, early). */
+let installOffer: (Event & { prompt?: () => Promise<unknown> }) | null = null;
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installOffer = e;
+  });
+}
+
+export function createSettings(display: Display, opts: SettingsOptions): Settings {
+  const words = (): SettingsWords => ({ ...WORDS, ...(typeof opts.words === 'function' ? opts.words() : opts.words) });
+  const lock = opts.lock ?? {};
+  let drawn: DrawnPage[] = [];
+  const redraw = () => drawn.forEach((d) => d.reload());
+  const stop = () => {
+    drawn.forEach((d) => d.stop());
+    drawn = [];
+  };
+  lock.onChange?.(() => drawn.forEach((d) => d.lockChanged()));
+
+  const onTap: DrawOptions['onTap'] = (send, info) => {
+    if (opts.onTap?.(send, info) === true) return true;
+    const data = (info?.data ?? {}) as { enabled?: boolean };
+    if (send.endsWith('.kiosk.fullscreen')) {
+      const on = data.enabled !== false;
+      void Promise.resolve(
+        opts.fullscreen ? opts.fullscreen(on) : on ? document.documentElement.requestFullscreen?.() : document.exitFullscreen?.(),
+      )
+        .catch(() => {})
+        .then(() => setTimeout(redraw, 400));
+      return true;
+    }
+    if (send.endsWith('.kiosk.install')) {
+      const offer = installOffer;
+      void (opts.install ? opts.install() : offer?.prompt?.())?.catch?.(() => {});
+      installOffer = opts.install ? installOffer : null;
+      setTimeout(redraw, 400);
+      return true;
+    }
+    return false;
+  };
+
+  const drawOptions = () => ({
+    lang: opts.lang(),
+    onTap,
+    onLocked: () => void lock.allow?.().then((ok) => ok && redraw()),
+    canChange: lock.canChange,
+    onUnlock: lock.unlock,
+    lockedWords: lock.words,
+  });
+
+  // ‹ from a ⚙ tile's page or the whole menu: ⚙ again, in their place (the face stays at the side)
+  const toSettings = () => void open();
+
+  async function show(id: string, title: string, parts: PagePart[], extra: HTMLElement | null = null, closed?: () => void) {
+    const box = document.createElement('div');
+    box.className = 'cp-pages';
+    stop();
+    await lock.ready?.();
+    for (const part of parts) {
+      const d = await openPanelPage(opts.panel, part.id, { ...drawOptions(), only: part.only }).catch((e) => {
+        console.warn('[gui-web] panel page', part.id, e);
+        return false as const;
+      });
+      if (!d) continue;
+      drawn.push(d);
+      box.append(d.el);
+    }
+    if (extra) box.append(extra);
+    const w = words();
+    display.showPage(box, {
+      id, title, closeLabel: w.close, backLabel: w.back, onBack: toSettings,
+      onClose: () => {
+        stop();
+        closed?.();
+      },
+    });
+  }
+
+  async function page(p: PanelNavPage, back: () => void = toSettings) {
+    const d = await openPanelPage(opts.panel, p.id, drawOptions()).catch(() => false as const);
+    if (!d) {
+      // not a described page: the host's own way, the panel itself in a frame
+      display.closePage();
+      if (!opts.openFrame) return;
+      const ok = lock.allow ? await lock.allow() : true;
+      if (ok) opts.openFrame(String(p.path || p.id).replace(/^\//, ''));
+      return;
+    }
+    stop();
+    drawn = [d];
+    const strings = await opts.panel.strings(opts.lang()).catch(() => ({}) as Record<string, string>);
+    const w = words();
+    display.showPage(d.el, {
+      id: `panel:${p.id}`, title: (p.key && strings[p.key]) || p.label || '', closeLabel: w.close,
+      backLabel: w.back, onBack: back, onClose: stop,
+    });
+  }
+
+  async function menu(): Promise<boolean> {
+    if (lock.allow && !(await lock.allow())) return true;
+    stop();
+    const el = await drawPanelMenu(opts.panel, { lang: opts.lang(), onOpen: (p) => void page(p, () => void menu()) }).catch((e) => {
+      console.warn('[gui-web] panel menu', e);
+      return null;
+    });
+    if (!el) return false;
+    const w = words();
+    display.showPage(el, { id: 'panel', title: w.all, closeLabel: w.close, backLabel: w.back, onBack: toSettings });
+    return true;
+  }
+
+  async function open(): Promise<boolean> {
+    stop();
+    opts.beforeOpen?.();
+    const w = words();
+    const looks = new Map<string, SettingsTile>();
+    const el = await drawPinnedMenu(opts.panel, {
+      lang: opts.lang(), max: opts.max ?? 8,
+      look: (p) => {
+        const look = opts.tile?.(p) ?? null;
+        if (look) looks.set(p.id, look);
+        return look;
+      },
+      all: { label: w.all, image: opts.allImage, onOpen: () => void menu() },
+      // a tile the host opens its own way replaces ⚙ itself; any other is drawn from the panel
+      onOpen: (p) => (looks.get(p.id)?.open ? looks.get(p.id)!.open!() : void page(p)),
+    }).catch((e) => {
+      console.warn('[gui-web] settings', e);
+      return null;
+    });
+    if (!el) return false;
+    const grid = el.querySelector('.cp-tiles');
+    for (const extra of opts.extraTiles?.() ?? []) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cp-tile';
+      if (extra.image) b.append(Object.assign(document.createElement('img'), { className: 'cp-img', alt: '', src: extra.image }));
+      b.append(Object.assign(document.createElement('span'), { className: 'cp-name', textContent: extra.label }));
+      b.addEventListener('click', () => extra.open());
+      grid?.append(b);
+    }
+    const box = document.createElement('div');
+    box.className = 'cp-pages cp-settings';
+    const around = opts.around?.() ?? {};
+    box.append(...(around.top ?? []), el, ...(around.bottom ?? []));
+    display.showPage(box, { id: 'settings', title: w.settings, closeLabel: w.close, onClose: () => around.closed?.() });
+    return true;
+  }
+
+  return { open, menu, show, page, redraw };
+}
