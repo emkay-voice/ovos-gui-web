@@ -15,6 +15,29 @@ import { type PanelClient, type PanelNavPage, type PanelBlock } from './client';
 import { type DrawOptions, type DrawnPage } from './draw';
 import { drawPanelMenu, drawPinnedMenu, openPanelPage, type TileLook } from './menu';
 import type { Display } from '../display';
+import type { Slot } from '../shell';
+
+/**
+ * A button in one of the screen's corners (the shell's places) and what it opens – as data, so a host or a
+ * distribution can say it in its configuration:
+ *
+ *   {"slot": "top-right", "open": "settings", "icon": "⚙", "label": "Settings"}
+ *   {"slot": "top-right", "open": "page:my-privacy", "icon": "data:image/svg+xml;base64,…", "label": "Privacy"}
+ *   {"slot": "top-left",  "open": "menu"}
+ *
+ * `open` is "settings" (⚙), "menu" (the panel's whole menu), "page:<id>" or "pages:<id>,<id>" (panel pages on one
+ * page). A host may also give its own element (`el`, a live chip it draws itself) or its own `open` function.
+ */
+export interface CornerSpec {
+  slot: Slot;
+  /** What a tap opens; a function is the host's own. Without it (an `el` that opens itself), nothing more. */
+  open?: string | (() => void);
+  /** An image (http(s), data: or same-origin) or a short glyph, for a button the shell draws. */
+  icon?: string;
+  label?: string;
+  /** The host's own element, placed as it is (it draws itself: a chip that says how things stand). */
+  el?: HTMLElement;
+}
 
 /** The shell's words; a host gives its own (in its language). */
 export interface SettingsWords {
@@ -90,6 +113,8 @@ export interface Settings {
   page(p: PanelNavPage, back?: () => void): Promise<void>;
   /** Ask the pages on the screen again. */
   redraw(): void;
+  /** Places the corners' buttons; returns a function that takes them away again. */
+  corners(spec: CornerSpec[]): () => void;
 }
 
 /** The browser's offer to install, kept from when it came (it comes once, early). */
@@ -242,5 +267,36 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
     return true;
   }
 
-  return { open, menu, show, page, redraw };
+  /** What a corner's `open` says, as a function. */
+  function opener(open: CornerSpec['open'], title: string): (() => void) | null {
+    if (typeof open === 'function') return open;
+    if (!open) return null;
+    if (open === 'settings') return () => void open_();
+    if (open === 'menu') return () => void menu();
+    const m = /^pages?:(.+)$/.exec(open);
+    if (m) {
+      const ids = m[1].split(',').map((x) => x.trim()).filter(Boolean);
+      return () => void show(`corner:${ids.join(',')}`, title, ids.map((id) => ({ id })));
+    }
+    console.warn('[gui-web] a corner opens', open, '– not something the shell knows');
+    return null;
+  }
+  const open_ = open;
+
+  function corners(spec: CornerSpec[]): () => void {
+    const removers: (() => void)[] = [];
+    for (const c of spec) {
+      const go = opener(c.open, c.label ?? '');
+      if (c.el) {
+        if (go) c.el.addEventListener('click', go);
+        removers.push(display.shell.place(c.slot, c.el));
+        continue;
+      }
+      if (!go) continue;
+      removers.push(display.shell.icon(c.slot, { label: c.label ?? '', icon: c.icon ?? '⚙', onClick: go }).remove);
+    }
+    return () => removers.forEach((r) => r());
+  }
+
+  return { open, menu, show, page, redraw, corners };
 }

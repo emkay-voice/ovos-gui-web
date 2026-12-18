@@ -13,6 +13,16 @@ function setup(extra: Partial<Parameters<typeof createSettings>[1]> = {}) {
       return () => {};
     },
     closePage: vi.fn(),
+    shell: {
+      placed: [] as [string, HTMLElement][],
+      place(slot: string, el: HTMLElement) { this.placed.push([slot, el]); return () => { this.placed.splice(this.placed.findIndex((p) => p[1] === el), 1); }; },
+      icon(slot: string, o: { label: string; icon: string; onClick: () => void }) {
+        const el = document.createElement('button');
+        el.textContent = o.icon;
+        el.onclick = o.onClick;
+        return { el, remove: this.place(slot, el), setBadge: () => {} };
+      },
+    },
   } as unknown as Display;
   const nav = {
     groups: [{ id: 'g', label: 'G', level: 'everyday' }],
@@ -49,7 +59,7 @@ function setup(extra: Partial<Parameters<typeof createSettings>[1]> = {}) {
     extraTiles: () => [{ label: 'Dev', open: vi.fn() }],
     openFrame, ...extra,
   });
-  return { s, shown, mine, openFrame };
+  return { s, shown, mine, openFrame, display };
 }
 
 describe('the settings shell', () => {
@@ -99,5 +109,36 @@ describe('the settings shell', () => {
     expect(fullscreen).toHaveBeenCalledWith(true);
     mine.click();
     expect(onTap).toHaveBeenCalledWith('ovos.mine.x', expect.anything());
+  });
+
+  it('corners as data: ⚙, the whole menu and panel pages, and a host’s own chip', async () => {
+    const { s, shown, display } = setup();
+    const chip = document.createElement('button');
+    const mine = vi.fn();
+    chip.onclick = mine;
+    const remove = s.corners([
+      { slot: 'top-right', open: 'settings', icon: '⚙', label: 'Indstillinger' },
+      { slot: 'top-left', open: 'menu', label: 'Alle' },
+      { slot: 'bottom-right', open: 'pages:jamband,kiosk', label: 'To sider' },
+      { slot: 'top-left', el: chip },
+    ]);
+    const placed = (display as unknown as { shell: { placed: [string, HTMLButtonElement][] } }).shell.placed;
+    expect(placed.map((p) => p[0])).toEqual(['top-right', 'top-left', 'bottom-right', 'top-left']);
+    placed[0][1].click();
+    await flush();
+    await flush();
+    expect(shown.at(-1)!.id).toBe('settings');
+    placed[1][1].click();
+    await flush();
+    await flush();
+    expect(shown.at(-1)!.id).toBe('panel');
+    placed[2][1].click();
+    await flush();
+    await flush();
+    expect(shown.at(-1)!.title).toBe('To sider');
+    chip.click();
+    expect(mine).toHaveBeenCalled();
+    remove();
+    expect(placed.length).toBe(0);
   });
 });

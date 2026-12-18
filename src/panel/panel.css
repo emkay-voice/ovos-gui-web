@@ -123,3 +123,6 @@
 .cp-menu .cp-row .cp-name, .cp-menu .cp-row .cp-from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; hyphens: none; }
 .cp-menu .cp-row .cp-name { font-weight: 550; }
 .cp-menu .cp-go { flex: none; color: var(--cp-muted); font-size: 1.4em; line-height: 1; }
+
+/* pages (or parts of them) one under the other on one screen page (createSettings().show) */
+.cp-pages { display: flex; flex-direction: column; gap: 18px; }

@@ -262,6 +262,10 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   step back with the face staying at the side, full screen and installing done in the tap, and a page the screen
   can't draw handed to the host. The same for every host; a host gives its lock, its look for a tile and tiles and
   pages of its own (#8).
+- **Corners as data** (`settings.corners([...])`): which button sits in which of the shell's places and what it
+  opens – `"settings"` (⚙), `"menu"` (the whole menu), `"page:<id>"` or `"pages:<id>,<id>"` – as JSON a host or a
+  distribution can keep in its configuration, e.g. `{"slot": "top-right", "open": "settings", "icon": "⚙"}`. A host
+  may place its own element instead (a chip that draws how things stand) or give its own `open`.
 - **A host's settings**: `drawPinnedMenu(client, {lang, title, max, all, look, onOpen})` draws only the pinned pages
   (`webui.pages.pinned`, in the panel's order, at most `max`) as one grid, and last a tile for the whole menu. `look`
   gives a tile the host's own name, picture and a line on how it is now, or leaves it out.
