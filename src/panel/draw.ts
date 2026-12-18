@@ -22,7 +22,7 @@ export const COMMON: Record<string, string> = {
   'common.upload.big': 'The file is larger than {mb} MB.', 'common.upload.busy': 'Sending …',
   'common.all': 'All', 'common.advanced': 'Advanced', 'common.yes': 'Yes',
   'common.locked': 'The settings are locked. Unlock them to change this.', 'common.unlock': 'Unlock',
-  'common.job.details': 'What it did',
+  'common.job.details': 'What it did', 'common.search': 'Search',
   'common.lock.pass': 'Passphrase',
   'common.lock.optional': 'Optional. With one, the file can only be opened with it – it is locked here in your browser, and the device never sees it.',
   'common.lock.required': 'Needed. The file is locked here in your browser, and the device never sees it.',
@@ -565,8 +565,33 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
           choose!.append(o);
         }
       }
+      // a search box over the list ("search": true): the text goes with the list's query as "search", and the rows
+      // are matched here as well
+      let searched = '';
+      let searchBox: HTMLInputElement | null = null;
+      if (block.search) {
+        searchBox = el('input', 'cp-search') as HTMLInputElement;
+        searchBox.type = 'search';
+        searchBox.maxLength = 100;
+        const hint = t((block.search as { placeholder?: Label }).placeholder ?? 'common.search');
+        searchBox.placeholder = hint;
+        searchBox.setAttribute('aria-label', hint);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        searchBox.addEventListener('input', () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            searched = searchBox!.value.trim();
+            void load();
+          }, 300);
+        });
+      }
+      const matches = (item: Data) => {
+        if (!searched) return true;
+        const text = `${fill(block.title || `{${keyField}}`, item)} ${block.text ? fill(block.text, item) : ''}`;
+        return text.toLowerCase().includes(searched.toLowerCase());
+      };
       function drawRows(all: Data[]) {
-        const items = chosen ? all.filter((i) => String(i[block.filter.by]) === chosen) : all;
+        const items = (chosen ? all.filter((i) => String(i[block.filter.by]) === chosen) : all).filter(matches);
         holder.replaceChildren();
         holder.hidden = !!block.hide_empty && !all.length;
         if (chooser) holder.append(chooser);
@@ -580,7 +605,7 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
       }
       const load = () =>
         client
-          .post(id, '/query', { ref: block.ref, params })
+          .post(id, '/query', { ref: block.ref, params: searched ? { ...params, search: searched } : params })
           .then((data) => {
             // a list of text is rows with that text as their key
             const raw = get(data, block.items || 'items');
@@ -600,7 +625,11 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
       refreshers.push(() => void load());
       void load();
       every(block.refresh, () => void load());
-      return holder;
+      if (!searchBox) return holder;
+      // the box stays put while the rows under it are drawn again, so typing goes on
+      const wrap = el('div', 'cp-searched');
+      wrap.append(searchBox, holder);
+      return wrap;
     },
     module(block) {
       const card = section({ heading: block.heading || `module.${block.kind}.title` });

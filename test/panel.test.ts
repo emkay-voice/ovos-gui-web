@@ -146,6 +146,24 @@ describe('a described page on the screen', () => {
     expect(asked.at(-1)).toEqual({ how: 'post', path: '/form', body: { ref: 'b2.form', values: { synth: 'builtin', port: 'Out 1', loud: 0.5 } } });
   });
 
+  it('a list with a search box: the text goes with its query, and the rows narrow here too', async () => {
+    const { client, asked } = fake({ '/query b0': { items: [{ id: 'a', name: 'Date Time' }, { id: 'b', name: 'Hello World' }] } });
+    const d = drawPanelPage(client, page([{ type: 'list', ref: 'b0', query: 'ovos.p.list', key: 'id', title: '{name}', search: true }]), { lang: 'en' });
+    await flush();
+    const box = d.el.querySelector('input.cp-search') as HTMLInputElement;
+    expect(box).not.toBeNull();
+    expect(d.el.querySelectorAll('.cp-list li').length).toBe(2);
+    box.value = 'date';
+    box.dispatchEvent(new Event('input'));
+    await new Promise((r) => setTimeout(r, 350));
+    await flush();
+    expect([...d.el.querySelectorAll('.cp-list li .cp-title')].map((n) => n.textContent)).toEqual(['Date Time']);
+    expect((asked.at(-1)!.body as { params: Record<string, string> }).params.search).toBe('date');
+    // the box is the same one: typing goes on
+    expect(d.el.querySelector('input.cp-search')).toBe(box);
+    d.stop();
+  });
+
   it('a job: how far a long task is, its last lines folded, and how it went', async () => {
     const answers: Record<string, unknown> = {
       '/query b0': { state: 'running', text: 'job.install.running', package: 'ovos-x', progress: null, lines: ['Collecting ovos-x'] },
