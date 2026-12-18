@@ -1,0 +1,4 @@
+{"_note": "markdown on SYSTEM_text (\"format\": \"markdown\"): a simple skill's screen without a template of its own"}
+{"type": "welcome", "protocol": "ovos-gui-1", "version": 1, "session_id": "default", "server": "demo"}
+{"type": "template", "skill_id": "ovos-skill-shopping.example", "template": "SYSTEM_text", "data": {"title": "Shopping", "format": "markdown", "text": "## For the weekend\n\n- **Milk** and bread\n- Apples ×6\n- *Something* for the kids\n\n| Day | °C |\n| --- | ---: |\n| Sat | 4 |\n| Sun | 6 |"}}
+{"type": "activated", "skill_id": "ovos-skill-shopping.example", "session_id": "default"}

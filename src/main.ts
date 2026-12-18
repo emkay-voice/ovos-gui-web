@@ -69,7 +69,9 @@ function toast(text: string): void {
 async function demoFrames() {
   const base = import.meta.env.BASE_URL;
   // ?demo=player plays one recording (public/demo/<name>.jsonl) instead of them all
-  const files = params.get('demo')?.split(',').filter((f) => /^[a-z0-9_]+$/.test(f)) || ['full_demo', 'system_confirm', 'system_select', 'system_input', 'player', 'pages', 'question'];
+  const files = params.get('demo')?.split(',').filter((f) => /^[a-z0-9_]+$/.test(f)) || [
+    'tour', 'system_confirm', 'question_en', 'markdown', 'pages', 'player', 'system_select', 'full_demo', 'system_input',
+  ];
   const texts = await Promise.all(files.map((f) => fetch(`${base}demo/${f}.jsonl`).then((r) => r.text())));
   return texts.flatMap((t) => [...parseJsonLines(t), { type: 'idle', session_id: sessionId }]);
 }
@@ -105,4 +107,58 @@ function start() {
   performance.mark('gui1-face-ready');
 }
 
-start();
+/**
+ * The demo's front page on a big screen: the same demo twice, on a phone and on a screen lying down, so both
+ * layouts show – the face as a badge in the corner, or beside the page. ?solo shows one, as on a phone.
+ */
+function gallery(): boolean {
+  const plain = !bus && !legacy && !params.has('demo') && !params.has('solo') && !params.has('panel');
+  if (!plain || window.innerWidth < 900 || window.self !== window.top) return false;
+  document.body.classList.add('gallery');
+  const one = (cls: string, w: number, h: number, delay: number) => {
+    const q = new URLSearchParams(params);
+    q.set('solo', '1');
+    const frame = document.createElement('iframe');
+    frame.title = `ovos-gui-web on a ${cls === 'phone' ? 'phone' : 'screen lying down'}`;
+    frame.width = String(w);
+    frame.height = String(h);
+    // the second starts a little later, so the two aren't in step
+    setTimeout(() => (frame.src = `?${q.toString()}`), delay);
+    const box = document.createElement('div');
+    box.className = `device ${cls}`;
+    box.style.setProperty('--w', String(w));
+    box.style.setProperty('--h', String(h));
+    box.append(frame);
+    return box;
+  };
+  const phone = one('phone', 390, 800, 0);
+  const wide = one('wide', 1100, 640, 2500);
+  const fit = () => {
+    // both side by side in the window, the phone as tall as there is room for
+    const room = window.innerHeight - (head.offsetHeight || 150) - 70;
+    const ps = Math.min(1, room / 800);
+    const ws = Math.min(1, (window.innerWidth - 390 * ps - 150) / 1100, room / 640);
+    phone.style.setProperty('--s', String(ps));
+    wide.style.setProperty('--s', String(ws));
+  };
+  const head = document.createElement('header');
+  head.className = 'gallery-head';
+  head.innerHTML = `<h1>ovos-gui-web</h1>
+    <p>A web-native GUI-1 screen for <a href="https://openvoiceos.org">OpenVoiceOS</a>, made for
+    <a href="https://emkay.ai">Emkay</a>: faces as packs, speech bubbles, questions with buttons, skills' pages,
+    markdown and the media player. Replayed here, no OVOS needed. On a phone it fills the screen; lying down, the face
+    goes beside the page.</p>
+    <nav><a href="https://github.com/emkay-voice/ovos-gui-web">GitHub</a> ·
+    <a href="https://emkay.ai/manual/04-the-screen.html">How a skill uses it</a> ·
+    <a href="?solo=1">One screen</a> · <a href="?panel=demo">Control panel pages</a></nav>`;
+  const row = document.createElement('main');
+  row.className = 'gallery-row';
+  row.append(phone, wide);
+  document.body.append(head, row);
+  document.getElementById('app')?.remove();
+  fit();
+  addEventListener('resize', fit);
+  return true;
+}
+
+if (!gallery()) start();

@@ -17,7 +17,7 @@ found here goes back to visage and the spec as findings.
 
 ![The demo: the emkay face at rest, a status page with the face as a badge, a grid with the badge, and the same grid beside the full face on a wide screen](https://raw.githubusercontent.com/emkay-voice/ovos-gui-web/main/docs/screens.png)
 
-**[Try the demo](https://emkay.ai/ovos-gui-web/).** It replays visage's recordings of `ovos-skill-gui1-demo`,
+**[Try the demo](https://emkay.ai/ovos-gui-web/).** On a big screen it shows a phone and a screen lying down side by side. It replays recordings – speech bubbles, questions with buttons, pages, markdown, the player, and visage's recordings of `ovos-skill-gui1-demo` –
 so it needs no OVOS. The menu in the corner switches between the bundled faces.
 
 ## Faces are packs
