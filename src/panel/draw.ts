@@ -20,7 +20,7 @@ export const COMMON: Record<string, string> = {
   'common.upload.pick': 'Choose a file first.', 'common.upload.kind': 'It can take: {accept}',
   'common.upload.big': 'The file is larger than {mb} MB.', 'common.upload.busy': 'Sending …',
   'common.all': 'All', 'common.advanced': 'Advanced', 'common.yes': 'Yes',
-  'common.locked': 'The settings are locked. Unlock them to change this.',
+  'common.locked': 'The settings are locked. Unlock them to change this.', 'common.unlock': 'Unlock',
   'common.type': 'Type {word} to go on',
   'module.tts.title': 'The voice', 'module.stt.title': 'Speech recognition', 'module.ww.title': 'The wake word',
   'module.ww.none': 'No wake word uses this plugin yet.', 'module.ww.inUse': 'in use', 'module.ww.use': 'Use as the wake word',
@@ -57,6 +57,15 @@ export interface DrawOptions {
    * speaker" of a device page), with the whole page elsewhere. `labelKey(block.heading)` reads a block's heading.
    */
   only?: (block: PanelBlock, index: number) => boolean;
+  /**
+   * Can changes be made now (the access token is there)? A host that knows says, and the buttons that need it are
+   * greyed out while it can't, with a bar at the top that says so – instead of buttons that say why only after a tap.
+   */
+  canChange?: () => boolean;
+  /** The bar's button: unlock (or set a code). True when changes can be made after it. */
+  onUnlock?: () => Promise<boolean> | boolean;
+  /** The host's own words for the bar (say, "Set a code first" when there is none); the page's own otherwise. */
+  lockedWords?: () => { text?: string; button?: string };
 }
 
 /** The key of a label ("browserdevice.sound"), whether it came as a key or as {key, en}. */
@@ -72,6 +81,8 @@ export interface DrawnPage {
   reload(): void;
   /** Stop the parts that ask again by themselves. */
   stop(): void;
+  /** The lock changed (the host unlocked or locked): the buttons that need the token follow (canChange). */
+  lockChanged(): void;
 }
 
 type Data = Record<string, unknown>;
@@ -163,6 +174,20 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
     const danger = action.send && /delete|remove|forget|reset|wipe|erase/i.test(action.send);
     b.className = danger ? 'danger' : action.download || action.secondary ? 'secondary' : '';
     b.addEventListener('click', onClick);
+    return b;
+  }
+
+  /** May changes be made now? A host that knows (canChange) says; without one, a button is tried and says why not. */
+  const lockedNow = () => !!opts.canChange && !opts.canChange();
+  const needsToken = (a: Action) => (a.download ? a.privileged === true : a.privileged !== false);
+  /** A button that needs the access token: greyed out while the settings are locked (applyLock). */
+  function guard(b: HTMLButtonElement, needs = true): HTMLButtonElement {
+    if (!needs) return b;
+    b.dataset.needsToken = '';
+    if (lockedNow()) {
+      b.disabled = true;
+      b.title = t('common.locked');
+    }
     return b;
   }
 
@@ -314,7 +339,7 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
             row.replaceChildren();
             for (const a of (block.actions ?? []) as Action[]) {
               if (!holds(a.when, data)) continue;
-              const b: HTMLButtonElement = button(a, () => run(a, null, say, b, () => { void load(); reloadAll(); }));
+              const b: HTMLButtonElement = guard(button(a, () => run(a, null, say, b, () => { void load(); reloadAll(); })), needsToken(a));
               row.append(b);
             }
           })
@@ -334,7 +359,7 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
       card.append(row);
       const say = message(card);
       for (const a of block.actions as Action[]) {
-        const b: HTMLButtonElement = button(a, () => run(a, null, say, b, reloadAll));
+        const b: HTMLButtonElement = guard(button(a, () => run(a, null, say, b, reloadAll)), needsToken(a));
         row.append(b);
       }
       return card;
@@ -389,7 +414,7 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
         const acts = el('span', 'row');
         for (const a of (block.actions ?? []) as Action[]) {
           if (!holds(a.when, item)) continue;
-          const b: HTMLButtonElement = button(a, () => run(a, key, say, b, () => { void load(); reloadAll(); }));
+          const b: HTMLButtonElement = guard(button(a, () => run(a, key, say, b, () => { void load(); reloadAll(); })), needsToken(a));
           acts.append(b);
         }
         if (acts.children.length) li.append(acts);
@@ -574,7 +599,7 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
         card.append(label);
       }
       const row = el('div', 'row');
-      const send = button({ label: 'common.upload' }, () => {
+      const send = guard(button({ label: 'common.upload' }, () => {
         const f = file.files?.[0];
         if (!f) return say(t('common.upload.pick'), true);
         const dot = f.name.lastIndexOf('.');
@@ -597,8 +622,8 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
             reloadAll();
           })
           .catch((e) => say(why(e), true))
-          .finally(() => (send.disabled = false));
-      });
+          .finally(() => (send.disabled = lockedNow()));
+      }));
       row.append(send);
       card.append(row);
       const say = message(card);
@@ -633,7 +658,7 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
         timer = null;
       };
       const action = block.action as Action;
-      const b: HTMLButtonElement = button(action, () =>
+      const b: HTMLButtonElement = guard(button(action, () =>
         run(action, null, say, b, (answer) => {
           const value = get(answer ?? {}, block.field || 'url');
           if (typeof value !== 'string' || !value || value.length > 2000) return say(t('common.noqr'), true);
@@ -655,7 +680,7 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
             })
             .catch((e) => say(why(e), true));
         }),
-      );
+      ), needsToken(action));
       row.append(b);
       return card;
     },
@@ -778,7 +803,7 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
       }
       for (const name of Object.keys(inputs)) inputs[name].input.addEventListener('change', showFields);
       const row = el('div', 'row');
-      const save = button({ label: block.save?.label || block.button || 'common.save' }, () => {
+      const save = guard(button({ label: block.save?.label || block.button || 'common.save' }, () => {
         const values: Data = {};
         for (const [name, { field: f, input }] of Object.entries(inputs)) {
           if (f.type === 'checkbox') values[name] = (input as HTMLInputElement).checked;
@@ -804,7 +829,7 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
             reloadAll();
           })
           .catch((e) => say(why(e), true));
-      });
+      }));
       row.append(save);
       card.append(row);
       const say = message(card);
@@ -844,6 +869,31 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
   };
 
   const root = el('div', 'cp-page');
+  // locked: a bar on top saying so, with the host's way to unlock; the buttons that need it greyed out
+  const lockBar = el('div', 'cp-lockbar');
+  const lockText = el('p', '', t('common.locked'));
+  lockBar.append(lockText);
+  let unlockButton: HTMLButtonElement | null = null;
+  if (opts.onUnlock) {
+    unlockButton = el('button', '', t('common.unlock')) as HTMLButtonElement;
+    unlockButton.type = 'button';
+    unlockButton.addEventListener('click', async () => {
+      if (await opts.onUnlock!()) applyLock();
+    });
+    lockBar.append(unlockButton);
+  }
+  root.append(lockBar);
+  function applyLock() {
+    const off = lockedNow();
+    const words = opts.lockedWords?.() ?? {};
+    lockText.textContent = words.text || t('common.locked');
+    if (unlockButton) unlockButton.textContent = words.button || t('common.unlock');
+    lockBar.hidden = !off || !root.querySelector('[data-needs-token]');
+    root.querySelectorAll<HTMLButtonElement>('[data-needs-token]').forEach((b) => {
+      b.disabled = off;
+      b.title = off ? t('common.locked') : '';
+    });
+  }
   // the simple part on top; the blocks a page marks "advanced" folded away together under Advanced at its foot
   let advanced: HTMLDetailsElement | null = null;
   for (const [index, block] of (page.blocks ?? []).entries()) {
@@ -866,8 +916,16 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
     advanced.append(made);
   }
   if (advanced) root.append(advanced);
+  applyLock();
+  // buttons drawn later (a list's rows, after its query) are guarded as they come; the bar follows them
+  new MutationObserver(() => {
+    const show = lockedNow() && !!root.querySelector('[data-needs-token]');
+    if (lockBar.hidden === show) lockBar.hidden = !show;
+  }).observe(root, { childList: true, subtree: true });
   return {
     el: root,
+    /** The lock changed (the host unlocked or locked): the buttons follow. */
+    lockChanged: applyLock,
     reload: reloadAll,
     stop: () => timers.forEach((x) => clearInterval(x)),
   };

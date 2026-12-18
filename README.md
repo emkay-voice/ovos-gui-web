@@ -256,6 +256,8 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   panel page, a settings page – as a skill's page is shown, the face as the badge, × at the top; a tap on it doesn't
   listen, a swipe sideways closes it. A skill's page that comes right after a tap on it (*Start on the device*)
   takes its place, so what was started is seen; otherwise skills' pages wait under it.
+- **Locked**: `canChange()` says whether changes can be made now (the access token is there). While they can't,
+  the buttons that need it are greyed out, with a bar on top that says so and `onUnlock` behind its button.
 - **Part of a page**: `only(block, index)` draws only some of a page's blocks – one part of a long page in a simple
   menu, with the whole page in the panel's own menu. `labelKey(block.heading)` reads a block's heading.
 - `?panel=demo` shows the menu and two pages (the system plugin's and the jam band's) with a panel made up in the

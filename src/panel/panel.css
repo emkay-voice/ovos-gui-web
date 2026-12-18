@@ -94,3 +94,11 @@
 .cp-menu details.cp-more[open] { display: flex; flex-direction: column; gap: 14px; }
 /* a row's name as a text box, with its button beside it */
 .cp-page .cp-list li .row > input[type='text'] { flex: 1 1 140px; width: auto; min-width: 0; }
+
+/* locked: what can't be changed now, and the way to unlock (canChange, onUnlock) */
+.cp-page .cp-lockbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px;
+  background: var(--cp-card, rgba(255,255,255,.06)); border: 1px solid var(--cp-line, rgba(255,255,255,.12)); }
+.cp-page .cp-lockbar[hidden] { display: none; }
+.cp-page .cp-lockbar p { margin: 0; flex: 1 1 200px; }
+.cp-page .cp-lockbar p::before { content: '🔒 '; }
+.cp-page button[data-needs-token]:disabled { opacity: .45; cursor: not-allowed; }

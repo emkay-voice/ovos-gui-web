@@ -158,6 +158,26 @@ describe('a described page on the screen', () => {
     ]);
   });
 
+  it('locked: the buttons that need the token are greyed out, with a bar that unlocks; open ones stay', async () => {
+    const { client } = fake();
+    let open = false;
+    const d = drawPanelPage(client, page([
+      { type: 'actions', ref: 'b0', actions: [
+        { ref: 'b0.a0', label: 'x.start', send: 'ovos.x.start' },
+        { ref: 'b0.a1', label: 'x.peek', send: 'ovos.x.peek', privileged: false },
+      ] },
+    ]), { lang: 'en', canChange: () => open, onUnlock: () => (open = true) });
+    const [start, peek] = [...d.el.querySelectorAll('.actions button, .cp-page > section button')].filter((b) => !b.closest('.cp-lockbar')) as HTMLButtonElement[];
+    const bar = d.el.querySelector('.cp-lockbar') as HTMLElement;
+    expect(start.disabled).toBe(true);
+    expect(peek.disabled).toBe(false);
+    expect(bar.hidden).toBe(false);
+    (bar.querySelector('button') as HTMLButtonElement).click();
+    await flush();
+    expect(start.disabled).toBe(false);
+    expect(bar.hidden).toBe(true);
+  });
+
   it('a time field is the browser’s time picker, and its value is sent as it is', async () => {
     const { client, asked } = fake({ '/form?ref=b0.form': { values: { from: '22:00' } } });
     const d = drawPanelPage(client, page([{ type: 'form', ref: 'b0', fields: [{ name: 'from', type: 'time', label: 'x.from' }], save: { send: 'ovos.x.save' } }]), { lang: 'en' });
