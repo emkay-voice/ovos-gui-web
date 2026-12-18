@@ -69,11 +69,82 @@ function toast(text: string): void {
 async function demoFrames() {
   const base = import.meta.env.BASE_URL;
   // ?demo=player plays one recording (public/demo/<name>.jsonl) instead of them all
+  // the demo shows a day with a voice assistant; visage's full recording of every template is ?demo=full_demo
   const files = params.get('demo')?.split(',').filter((f) => /^[a-z0-9_]+$/.test(f)) || [
-    'tour', 'system_confirm', 'question_en', 'markdown', 'pages', 'player', 'system_select', 'full_demo', 'system_input',
+    'tour', 'day', 'system_confirm', 'question_en', 'markdown', 'player', 'system_select',
   ];
   const texts = await Promise.all(files.map((f) => fetch(`${base}demo/${f}.jsonl`).then((r) => r.text())));
-  return texts.flatMap((t) => [...parseJsonLines(t), { type: 'idle', session_id: sessionId }]);
+  const now = Date.now() / 1000;
+  return texts.flatMap((t) => [...parseJsonLines(t), { type: 'idle', session_id: sessionId }]).map((f) => {
+    // a recorded timer ends a while from now (data.end_in, seconds), not at the time it was recorded
+    const d = f.data as Record<string, unknown> | undefined;
+    if (d && typeof d.end_in === 'number') return { ...f, data: { ...d, end_time: Math.round(now + d.end_in) } };
+    return f;
+  });
+}
+
+/**
+ * The front page's two screens play one replay: the phone leads (?lead=<channel>) and the screen lying down follows
+ * (?follow=<channel>), so both show the same thing at the same time. The leader waits for the follower to be there.
+ */
+class FollowTransport {
+  onMessage: (text: string) => void = () => {};
+  onClose: () => void = () => {};
+  private readonly ch: BroadcastChannel;
+  constructor(name: string) {
+    this.ch = new BroadcastChannel(name);
+    this.ch.onmessage = (e) => {
+      const text = String(e.data?.frame ?? '');
+      if (text && !text.includes('"type":"welcome"')) this.onMessage(text);
+    };
+  }
+  async open(): Promise<void> {}
+  send(text: string): void {
+    if (JSON.parse(text).type !== 'hello') return;
+    this.onMessage(JSON.stringify({ type: 'welcome', protocol: 'ovos-gui-1', version: 1, session_id: sessionId, server: 'follow' }));
+    this.ch.postMessage({ ready: true });
+  }
+  close(): void {
+    this.ch.close();
+    this.onClose();
+  }
+}
+
+class LeadTransport {
+  onMessage: (text: string) => void = () => {};
+  onClose: () => void = () => {};
+  private readonly ch: BroadcastChannel;
+  private readonly ready: Promise<void>;
+  constructor(name: string, private readonly inner: ReplayTransport) {
+    this.ch = new BroadcastChannel(name);
+    this.ready = new Promise<void>((done) => {
+      // the follower says it is there; or it isn't coming (1.5 s, well inside the client's wait for welcome)
+      const t = setTimeout(done, 1500);
+      this.ch.onmessage = (e) => {
+        if (e.data?.ready) {
+          clearTimeout(t);
+          done();
+        }
+      };
+    });
+    inner.onMessage = (text) => {
+      this.onMessage(text);
+      this.ch.postMessage({ frame: text });
+    };
+    inner.onClose = () => this.onClose();
+  }
+  async open(): Promise<void> {
+    await this.inner.open();
+  }
+  send(text: string): void {
+    // the replay starts on hello: hold it until the follower is there
+    if (JSON.parse(text).type === 'hello') void this.ready.then(() => this.inner.send(text));
+    else this.inner.send(text);
+  }
+  close(): void {
+    this.ch.close();
+    this.inner.close();
+  }
 }
 
 const root = document.getElementById('app')!;
@@ -91,6 +162,10 @@ function start() {
         ? legacyOverNetwork(legacy, { sessionId })
         : bus
         ? new WebSocketTransport(bus)
+        : params.get('follow')
+        ? new FollowTransport(params.get('follow')!)
+        : params.get('lead')
+        ? new LeadTransport(params.get('lead')!, new ReplayTransport(demoFrames, { sessionId, loop: true, holdMs: Number(params.get('hold') ?? 3500) }))
         : new ReplayTransport(demoFrames, { sessionId, loop: true, holdMs: Number(params.get('hold') ?? 3500) }),
   });
   (window as unknown as { gui1: unknown }).gui1 = display;
@@ -115,15 +190,16 @@ function gallery(): boolean {
   const plain = !bus && !legacy && !params.has('demo') && !params.has('solo') && !params.has('panel');
   if (!plain || window.innerWidth < 900 || window.self !== window.top) return false;
   document.body.classList.add('gallery');
-  const one = (cls: string, w: number, h: number, delay: number) => {
+  const channel = `ovos-gui-web-demo-${Math.random().toString(36).slice(2)}`;
+  const one = (cls: string, w: number, h: number, role: 'lead' | 'follow') => {
     const q = new URLSearchParams(params);
     q.set('solo', '1');
+    q.set(role, channel);
     const frame = document.createElement('iframe');
     frame.title = `ovos-gui-web on a ${cls === 'phone' ? 'phone' : 'screen lying down'}`;
     frame.width = String(w);
     frame.height = String(h);
-    // the second starts a little later, so the two aren't in step
-    setTimeout(() => (frame.src = `?${q.toString()}`), delay);
+    frame.src = `?${q.toString()}`;
     const box = document.createElement('div');
     box.className = `device ${cls}`;
     box.style.setProperty('--w', String(w));
@@ -131,8 +207,8 @@ function gallery(): boolean {
     box.append(frame);
     return box;
   };
-  const phone = one('phone', 390, 800, 0);
-  const wide = one('wide', 1100, 640, 2500);
+  const phone = one('phone', 390, 800, 'lead');
+  const wide = one('wide', 1100, 640, 'follow');
   const fit = () => {
     // both side by side in the window, the phone as tall as there is room for
     const room = window.innerHeight - (head.offsetHeight || 150) - 70;
