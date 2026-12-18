@@ -391,6 +391,9 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
   async function guide(title?: string): Promise<boolean> {
     const got = await opts.panel.guide?.().catch(() => null);
     if (!got || !Array.isArray(got.steps) || !got.steps.length) return false;
+    // the panel's own steps need its Setup page described (ovos-control-panel from #222); an older panel's
+    // guide stays in its own page
+    if (got.steps.some((st) => !st.page) && !(await opts.panel.page('setup', opts.lang()).then(() => true, () => false))) return false;
     const parts: PagePart[] = got.steps.map((step) =>
       step.page
         ? { id: step.id }

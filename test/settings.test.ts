@@ -254,4 +254,16 @@ describe('the settings shell', () => {
     expect(got).toEqual([['ab', false], ['abcd', true]]);
     expect(display.closePage).toHaveBeenCalled();
   });
+  it('an older panel, whose Setup page is not described: no guide on the screen', async () => {
+    const panel = {
+      page: vi.fn(() => Promise.reject(new Error('not described'))),
+      post: () => Promise.resolve({}), get: () => Promise.resolve({}),
+      nav: () => Promise.resolve({ groups: [], pages: [] }), strings: () => Promise.resolve({}),
+      url: (p: string) => `/panel/${p}`,
+      guide: () => Promise.resolve({ steps: [{ id: 'language' }] }),
+    } as unknown as PanelClient;
+    const { s, shown } = setup({ panel });
+    expect(await s.guide()).toBe(false);
+    expect(shown.length).toBe(0);
+  });
 });
