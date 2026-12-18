@@ -342,6 +342,9 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   // at the top. It stays over the skills' pages until it is closed (×, a swipe, closeHostPage); then the screen
   // shows what it would have.
   let host: { id: string; el: HTMLElement; onClose?: () => void } | null = null;
+  /** When the host's page was last tapped: a skill's page that comes soon after was asked for there. */
+  let hostTapped = -Infinity;
+  const ASKED_FROM_HOST_MS = 15000;
   const closeHost = () => {
     if (!host) return;
     const was = host;
@@ -353,6 +356,8 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     const x = h('button', { class: 'host-x', 'aria-label': opts.closeLabel ?? 'Close', onclick: () => closeHost() }, '×');
     const head = h('div', { class: 'host-head' }, opts.title ? h('h1', {}, opts.title) : h('span'), x);
     const wrap = h('section', { class: 'page host-page', 'data-noswipe': '' }, head, el);
+    // a tap on it (a button: "Start on the device") may start a skill, whose own page should then show
+    wrap.addEventListener('pointerdown', () => (hostTapped = performance.now()), { capture: true });
     const was = host;
     host = { id: opts.id ?? 'host', el: wrap, onClose: opts.onClose };
     refresh();
@@ -526,6 +531,9 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
 
   const onFrame = (frame: Frame) => {
     state.apply(frame);
+    // a skill shows its page right after a button on the host's page was tapped (Start on the device): the
+    // host's page steps aside, so what was started is seen; a skill's page on its own never covers it
+    if (host && frame.type === 'template' && performance.now() - hostTapped < ASKED_FROM_HOST_MS) closeHost();
     if (frame.type === 'status') {
       if (media.handle(frame.eventName, frame.data)) return;
       if (faceBus(frame.eventName, frame.data)) return;
