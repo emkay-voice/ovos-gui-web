@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ovos-gui-web"
+version = "0.2.0a48"
+description = "ovos-gui-web's own page in the OVOS control panel: how the screen looks"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.9"
+
+[project.urls]
+Source = "https://github.com/emkay-voice/ovos-gui-web"
+
+[tool.setuptools]
+packages = ["ovos_gui_web"]
+
+[tool.setuptools.package-data]
+ovos_gui_web = ["controlpanel.json", "controlpanel.svg", "locale/*/controlpanel.json"]

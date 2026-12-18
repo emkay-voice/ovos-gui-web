@@ -265,6 +265,11 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
 - **A distribution's look**: the settings shell wears the panel's `webui.branding` (`/static/branding.json`): the
   dark colours on the screen's own variables (bg, card, ink, muted, line, accent, ok, warn, bad), only plain colour
   values. `display.brand(...)` for a host that brands it itself (`brand: false`).
+- **The Screen page** (`python/`, the `ovos-gui-web` package): installed beside the control panel (and named in its
+  `webui.pages.packages`), the panel has a page for how the screen looks – the face, speech bubbles, screensavers and
+  the night. The screen answers it itself on the bus (`ovos.gui-web.screen.get` / `.set`) and keeps the settings in
+  the browser on the device, or a host keeps them (`DisplayOptions.screen`). Without a host's, the screen also does
+  the night itself: the face sleeps between the two times once nothing has happened for ten minutes.
 - **Corners as data** (`settings.corners([...])`): which button sits in which of the shell's places and what it
   opens – `"settings"` (⚙), `"menu"` (the whole menu), `"page:<id>"` or `"pages:<id>,<id>"` – as JSON a host or a
   distribution can keep in its configuration, e.g. `{"slot": "top-right", "open": "settings", "icon": "⚙"}`. A host

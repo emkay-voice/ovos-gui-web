@@ -1,0 +1,10 @@
+{
+ "gw.title": "Écran",
+ "gw.intro": "L'apparence de l'écran : son visage, les bulles, les économiseurs d'écran et quand il dort. Gardé dans le navigateur de cet appareil.",
+ "gw.face": "Visage",
+ "gw.speech": "Bulles : afficher ce qui est dit",
+ "gw.savers": "Les économiseurs d'écran remplissent l'écran",
+ "gw.sleep": "Dormir la nuit (après 10 minutes sans rien)",
+ "gw.from": "De",
+ "gw.to": "À"
+}

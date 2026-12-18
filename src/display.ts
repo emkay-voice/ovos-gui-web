@@ -2,6 +2,7 @@
  * One display: the face, the page for the active namespace and the captions, driven by a GUI-1 client. `mount` puts
  * it into any element, so a host page (Emkay) can run it in its own DOM with no iframe.
  */
+import { SCREEN_DEFAULTS, SCREEN_PREFIX, faceLabel, inBedtime, saveSettings, savedSettings, take, type ScreenSettings, type ScreenStore } from './screen';
 import { Attention } from './attention';
 import { FaceController, FaceView } from './face/face';
 import { bundledFace } from './face/packs';
@@ -40,6 +41,12 @@ export interface DisplayOptions {
    * host keeps a face chosen in its own menu. Start with it again by passing `faceSpec`.
    */
   onFaceChange?: (spec: FaceSpec) => void;
+  /**
+   * The screen's own settings (face, speech bubbles, screensavers, night), as the control panel's Screen page asks
+   * for them on the bus (ovos.gui-web.screen.*): a host that keeps them itself gives them here; without one the
+   * screen keeps them in the browser and does the night itself.
+   */
+  screen?: ScreenStore;
   /** A face spec to start with (one `onFaceChange` gave); it wins over `face`. */
   faceSpec?: FaceSpec;
   /** `ovos.face.picker` asked for the host's face picker. */
@@ -292,6 +299,69 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     }
     return true;
   };
+
+  // the screen's own settings, as the panel's Screen page asks for them (screen.ts): the host's, or the screen's own
+  const own: ScreenStore = {
+    get: () => {
+      const saved = savedSettings();
+      return {
+        ...SCREEN_DEFAULTS, ...saved, face: spec.preset,
+        faces: available().preset.map((value: string) => ({ value, label: faceLabel(value) })),
+      } as ScreenSettings;
+    },
+    async set(changes) {
+      const now = { ...own.get(), ...changes };
+      saveSettings(now);
+      if (changes.face) await setFace(changes.face).catch((err) => fault(`face ${changes.face}: ${err.message}`));
+      if ('speech' in changes) {
+        speech.mode = changes.speech ? 'always' : 'off';
+        if (!changes.speech) speech.close();
+      }
+      if ('savers' in changes) {
+        fullscreenOn = !!changes.savers;
+        refresh();
+      }
+      bedtime();
+    },
+  };
+  const screenStore = options.screen ?? own;
+  const screenBus = (topic: string, data: Json): boolean => {
+    if (!topic.startsWith(SCREEN_PREFIX)) return false;
+    const what = topic.slice(SCREEN_PREFIX.length);
+    const answer = () => send({ type: 'bus', msg_type: `${topic}.response`, data: screenStore.get() });
+    if (what === 'get') answer();
+    else if (what === 'set') {
+      const changes = take(data, screenStore.get().faces.map((f) => f.value));
+      void Promise.resolve(Object.keys(changes).length ? screenStore.set(changes) : undefined)
+        .catch((err) => fault(`${topic}: ${(err as Error).message}`))
+        .then(answer);
+    } else return false;
+    return true;
+  };
+  // the night, when the screen keeps its own settings: the face sleeps between sleep_from and sleep_to once nothing
+  // has happened for a while and nothing is on the screen; anything heard, said or touched wakes it
+  const SLEEP_AFTER = 10 * 60e3;
+  let lastAwake = Date.now();
+  let slept = false;
+  const bedtime = () => {
+    if (options.screen) return;
+    const s = own.get();
+    const asleep = s.sleep && inBedtime(new Date(), s.sleep_from, s.sleep_to) && Date.now() - lastAwake >= SLEEP_AFTER && !display.classList.contains('content');
+    if (asleep === slept) return;
+    slept = asleep;
+    onFrame({ type: 'status', eventName: 'ovos.face.dark', data: { dark: asleep }, sessionId: '' } as unknown as Frame);
+  };
+  const woke = () => {
+    lastAwake = Date.now();
+    if (slept) bedtime();
+  };
+  if (!options.screen) {
+    const saved = savedSettings();
+    if (typeof saved.speech === 'boolean' && options.speech === undefined) speech.mode = saved.speech ? 'always' : 'off';
+    if (typeof saved.savers === 'boolean' && options.fullscreen === undefined) fullscreenOn = saved.savers;
+    for (const ev of ['pointerdown', 'keydown'] as const) display.addEventListener(ev, woke, { passive: true });
+    setInterval(bedtime, 30e3);
+  }
 
   const turn = (skillId: string, to: number) => send(focusFrame(skillId, to));
   const pager = (skillId: string, index: number, count: number) =>
@@ -550,6 +620,8 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     if (frame.type === 'status') {
       if (media.handle(frame.eventName, frame.data)) return;
       if (faceBus(frame.eventName, frame.data)) return;
+      if (screenBus(frame.eventName, frame.data)) return;
+      if (/^(recognizer_loop:|speak$|ovos\.utterance|mycroft\.audio\.|ovos\.common_play\.)/.test(frame.eventName)) woke();
       attention.handle(frame.eventName, frame.data);
       const role = statusRole(frame.eventName);
       const spoken = role === 'thinkEnd' && frame.eventName.endsWith('speak') && typeof frame.data.utterance === 'string';

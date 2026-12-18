@@ -1,0 +1,10 @@
+{
+ "gw.title": "Pantalla",
+ "gw.intro": "Cómo se ve la pantalla: su cara, los bocadillos, los salvapantallas y cuándo duerme. Se guarda en el navegador de este dispositivo.",
+ "gw.face": "Cara",
+ "gw.speech": "Bocadillos: mostrar lo que se dice",
+ "gw.savers": "Los salvapantallas ocupan toda la pantalla",
+ "gw.sleep": "Dormir de noche (si no pasa nada en 10 minutos)",
+ "gw.from": "Desde",
+ "gw.to": "Hasta"
+}

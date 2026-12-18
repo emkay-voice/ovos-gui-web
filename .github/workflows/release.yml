@@ -23,6 +23,10 @@ jobs:
       - run: npm run build:lib
       - run: |
           cp LICENSE NOTICE dist-lib/
+          # the control panel's Screen page (python/: the ovos-gui-web package), for a host that installs it beside
+          # the panel – Emkay builds it into its site from here
+          mkdir -p dist-lib/python && cp -r python/pyproject.toml python/README.md python/ovos_gui_web dist-lib/python/
+          find dist-lib/python -name __pycache__ -prune -exec rm -rf {} +
           echo "${GITHUB_REF_NAME} ${GITHUB_SHA}" > dist-lib/SOURCE
           tar -czf ovos-gui-web.tar.gz -C dist-lib .
           sha256sum ovos-gui-web.tar.gz
