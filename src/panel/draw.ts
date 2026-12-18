@@ -5,6 +5,7 @@
  * screen as text, never as HTML. Nothing here asks the browser for a dialog: a confirmation is asked on the page.
  */
 import { type Label, type PanelBlock, type PanelClient, PanelError, type PanelPage } from './client';
+import { LOCKED_ENDING, lock, lockedName, readLocked, unlock } from './locked';
 
 // The panel's own words in English; the panel's translations of them come with strings().
 export const COMMON: Record<string, string> = {
@@ -21,6 +22,13 @@ export const COMMON: Record<string, string> = {
   'common.upload.big': 'The file is larger than {mb} MB.', 'common.upload.busy': 'Sending …',
   'common.all': 'All', 'common.advanced': 'Advanced', 'common.yes': 'Yes',
   'common.locked': 'The settings are locked. Unlock them to change this.', 'common.unlock': 'Unlock',
+  'common.lock.pass': 'Passphrase',
+  'common.lock.optional': 'Optional. With one, the file can only be opened with it – it is locked here in your browser, and the device never sees it.',
+  'common.lock.required': 'Needed. The file is locked here in your browser, and the device never sees it.',
+  'common.lock.needed': 'This needs a passphrase.', 'common.lock.locking': 'Locking the file …',
+  'common.lock.locked': 'Saved, locked with your passphrase. Without it, the file cannot be opened – not even by us.',
+  'common.lock.ask': 'This file is locked. Its passphrase:', 'common.lock.wrong': 'That passphrase does not open this file.',
+  'common.lock.open': 'Open',
   'common.type': 'Type {word} to go on',
   'module.tts.title': 'The voice', 'module.stt.title': 'Speech recognition', 'module.ww.title': 'The wake word',
   'module.ww.none': 'No wake word uses this plugin yet.', 'module.ww.inUse': 'in use', 'module.ww.use': 'Use as the wake word',
@@ -166,7 +174,7 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
     };
   }
 
-  type Action = { label?: Label; send?: string; data?: unknown; ref?: string; download?: unknown; confirm?: Label; confirm_text?: string; done?: Label; privileged?: boolean; secondary?: boolean; when?: string };
+  type Action = { label?: Label; send?: string; data?: unknown; ref?: string; download?: unknown; lock?: 'optional' | 'required'; confirm?: Label; confirm_text?: string; done?: Label; privileged?: boolean; secondary?: boolean; when?: string };
 
   function button(action: Action, onClick: () => void): HTMLButtonElement {
     const b = el('button', '', t(action.label)) as HTMLButtonElement;
@@ -225,20 +233,70 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
     (typed ?? yes).focus();
   }
 
+  /** A passphrase, asked on the page in place of the button; null when cancelled. It goes nowhere but here. */
+  function askPass(at: HTMLElement, hint: Label, okLabel: Label): Promise<string | null> {
+    return new Promise((done) => {
+      const box = el('div', 'cp-ask cp-pass');
+      const label = el('label', 'cp-field');
+      label.append(el('span', '', t('common.lock.pass')));
+      const input = el('input') as HTMLInputElement;
+      input.type = 'password';
+      input.autocomplete = 'new-password';
+      label.append(input);
+      box.append(label, el('p', 'hint', t(hint)));
+      const row = el('div', 'row');
+      const end = (v: string | null) => {
+        box.remove();
+        at.hidden = false;
+        done(v);
+      };
+      row.append(
+        button({ label: okLabel }, () => end(input.value)),
+        button({ label: 'common.cancel', secondary: true }, () => end(null)),
+      );
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') end(input.value);
+      });
+      box.append(row);
+      at.hidden = true;
+      at.after(box);
+      input.focus();
+    });
+  }
+
+  function save(data: Blob, name: string) {
+    const a = el('a') as HTMLAnchorElement;
+    a.href = URL.createObjectURL(data);
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }
+
+  /** A download that may be locked: a passphrase first (needed or not), then the file, locked here. */
+  async function lockedDownload(action: Action, key: string | null, say: (t: string, bad?: boolean) => void, at: HTMLElement) {
+    const pass = await askPass(at, action.lock === 'required' ? 'common.lock.required' : 'common.lock.optional', 'common.download');
+    if (pass === null) return;
+    if (!pass && action.lock === 'required') return say(t('common.lock.needed'), true);
+    const { blob, name } = await client.download(id, action.ref ?? '', key ?? '', !!action.privileged);
+    if (!pass) return save(blob, name);
+    say(t('common.lock.locking'));
+    const text = await lock(await blob.arrayBuffer(), pass, name, blob.type, (p) => client.url(p));
+    save(new Blob([text], { type: 'application/json' }), lockedName(name));
+    say(t('common.lock.locked'));
+  }
+
   function run(action: Action, key: string | null, say: (t: string, bad?: boolean) => void, at: HTMLElement, after?: (answer: unknown) => void) {
     const go = () => {
+      if (action.download && action.lock) {
+        lockedDownload(action, key, say, at).catch((e) => say(why(e), true));
+        return;
+      }
       if (action.download) {
         client
           .download(id, action.ref ?? '', key ?? '', !!action.privileged)
-          .then(({ blob, name }) => {
-            const a = el('a') as HTMLAnchorElement;
-            a.href = URL.createObjectURL(blob);
-            a.download = name;
-            document.body.append(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-          })
+          .then(({ blob, name }) => save(blob, name))
           .catch((e) => say(why(e), true));
         return;
       }
@@ -607,19 +665,35 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
         if (!accept.includes(ending)) return say(t('common.upload.kind').replace('{accept}', accept.join(', ')), true);
         const max = Number(block.max_mb || 10);
         if (f.size > max * 1024 * 1024) return say(t('common.upload.big').replace('{mb}', String(max)), true);
-        const fd = new FormData();
-        fd.append('ref', `${block.ref}.upload`);
-        fd.append('file', f);
-        if (extra) fd.append(block.field.name, extra.value.trim());
         send.disabled = true;
-        say(t('common.upload.busy'));
-        client
-          .upload(id, fd)
-          .then(() => {
-            say(t('common.done'));
-            file.value = '';
-            if (extra) extra.value = '';
-            reloadAll();
+        // a locked file is opened here first: the passphrase never leaves the page
+        const opened: Promise<{ file: Blob; name: string } | null> =
+          block.unlock && ending === LOCKED_ENDING
+            ? f.text().then(async (text) => {
+                const locked = readLocked(text);
+                if (!locked) throw new Error(t('common.upload.kind').replace('{accept}', accept.join(', ')));
+                const pass = await askPass(send, 'common.lock.ask', 'common.lock.open');
+                if (!pass) return null;
+                const o = await unlock(locked, pass, f.name, (p) => client.url(p)).catch(() => {
+                  throw new Error(t('common.lock.wrong'));
+                });
+                return { file: new Blob([o.bytes], { type: o.type }), name: o.name };
+              })
+            : Promise.resolve({ file: f, name: f.name });
+        opened
+          .then((got) => {
+            if (!got) return;
+            const fd = new FormData();
+            fd.append('ref', `${block.ref}.upload`);
+            fd.append('file', got.file, got.name);
+            if (extra) fd.append(block.field.name, extra.value.trim());
+            say(t('common.upload.busy'));
+            return client.upload(id, fd).then(() => {
+              say(t('common.done'));
+              file.value = '';
+              if (extra) extra.value = '';
+              reloadAll();
+            });
           })
           .catch((e) => say(why(e), true))
           .finally(() => (send.disabled = lockedNow()));

@@ -257,6 +257,9 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   listen, a swipe sideways closes it. A skill's page that comes right after a tap on it (*Start on the device*)
   takes its place, so what was started is seen; otherwise skills' pages wait under it. With `onBack` there is a ‹
   beside the title too, back to where the page was opened from (a menu) – the host says where.
+- **A passphrase**: a download with `lock` asks for one under its button and locks the file in the browser before
+  it is saved (`.ovosbackup`); an upload with `unlock` opens such a file before it is sent. The device never sees
+  the passphrase, and the file is the control panel's own, so it opens on either.
 - **Locked**: `canChange()` says whether changes can be made now (the access token is there). While they can't,
   the buttons that need it are greyed out, with a bar on top that says so and `onUnlock` behind its button.
 - **Part of a page**: `only(block, index)` draws only some of a page's blocks – one part of a long page in a simple
