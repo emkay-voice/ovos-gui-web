@@ -65,9 +65,30 @@ export interface SettingsLock {
   words?: () => { text?: string; button?: string };
   /** Resolves once the lock knows how it stands. */
   ready?: () => Promise<unknown>;
+  /** Locked now: nothing of the panel can be read. With `tryCode`, a page asks for the code itself, in the
+   * pages' own look, before the panel is read – in place of `allow`. */
+  locked?: () => boolean;
+  /** The code typed on that page: true when it was right (and the settings are open now); `keep`, the tick. */
+  tryCode?: (code: string, keep: boolean) => Promise<boolean>;
+  /** That page's words, in the host's language. */
+  codeWords?: () => Partial<CodeWords>;
   /** Called when the lock changes. */
   onChange?: (fn: () => void) => void;
 }
+
+/** The words of the page that asks for the code. */
+export interface CodeWords {
+  title: string;
+  hint: string;
+  unlock: string;
+  wrong: string;
+  keep: string;
+  keepHint: string;
+}
+const CODE_WORDS: CodeWords = {
+  title: 'The settings are locked', hint: 'Type the code to open them.', unlock: 'Unlock', wrong: "That isn't the code.",
+  keep: 'Keep the settings unlocked', keepHint: 'On this device. Without it they lock again after a while.',
+};
 
 /** A ⚙ tile the host opens its own way, or shows in its own look. */
 export interface SettingsTile extends TileLook {
@@ -175,7 +196,53 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
   // ‹ from a ⚙ tile's page or the whole menu: ⚙ again, in their place (the face stays at the side)
   const toSettings = () => void open();
 
+  /** Locked: a page asking for the code, in the pages' look, where the page would be; `go` once it is right.
+   * Without the host's `tryCode`, its own `allow` asks. True when the page may be drawn now. */
+  async function opened(id: string, title: string, go: () => void, back: (() => void) | null = toSettings): Promise<boolean> {
+    if (lock.locked && lock.tryCode) {
+      await lock.ready?.();
+      if (!lock.locked()) return true;
+      const w = { ...CODE_WORDS, ...(lock.codeWords?.() ?? {}) };
+      const page = document.createElement('div');
+      page.className = 'cp-page cp-code';
+      const form = document.createElement('form');
+      const h = Object.assign(document.createElement('h2'), { textContent: `🔒 ${w.title}` });
+      const hint = Object.assign(document.createElement('p'), { className: 'hint', textContent: w.hint });
+      const input = Object.assign(document.createElement('input'), { type: 'password', required: true, autocomplete: 'current-password' });
+      input.setAttribute('aria-label', w.title);
+      const keep = document.createElement('label');
+      keep.className = 'cp-check';
+      const tick = Object.assign(document.createElement('input'), { type: 'checkbox' });
+      const keepText = document.createElement('span');
+      keepText.append(w.keep, Object.assign(document.createElement('small'), { className: 'hint', textContent: w.keepHint }));
+      keep.append(tick, keepText);
+      const err = Object.assign(document.createElement('p'), { className: 'cp-msg bad', hidden: true, textContent: w.wrong });
+      const ok = Object.assign(document.createElement('button'), { type: 'submit', textContent: w.unlock });
+      form.append(h, hint, input, keep, err, ok);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        ok.disabled = true;
+        const right = await lock.tryCode!(input.value, tick.checked).catch(() => false);
+        ok.disabled = false;
+        if (!right) {
+          err.hidden = false;
+          input.select();
+          return;
+        }
+        go();
+      });
+      page.append(form);
+      const words_ = words();
+      display.showPage(page, { id, title, closeLabel: words_.close, backLabel: words_.back, ...(back ? { onBack: back } : {}) });
+      setTimeout(() => input.focus(), 50);
+      return false;
+    }
+    if (lock.allow) return lock.allow();
+    return true;
+  }
+
   async function show(id: string, title: string, parts: PagePart[], extra: HTMLElement | null = null, closed?: () => void) {
+    if (parts.length && lock.locked && !(await opened(id, title, () => void show(id, title, parts, extra, closed)))) return;
     const box = document.createElement('div');
     box.className = 'cp-pages';
     stop();
@@ -201,12 +268,13 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
   }
 
   async function page(p: PanelNavPage, back: () => void = toSettings) {
+    if (lock.locked && lock.tryCode && !(await opened(`panel:${p.id}`, p.label || '', () => void page(p, back), back))) return;
     const d = await openPanelPage(opts.panel, p.id, drawOptions()).catch(() => false as const);
     if (!d) {
       // not a described page: the host's own way, the panel itself in a frame
       display.closePage();
       if (!opts.openFrame) return;
-      const ok = lock.allow ? await lock.allow() : true;
+      const ok = lock.tryCode || !lock.allow ? true : await lock.allow();
       if (ok) opts.openFrame(String(p.path || p.id).replace(/^\//, ''));
       return;
     }
@@ -221,9 +289,9 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
   }
 
   async function menu(): Promise<boolean> {
-    if (lock.allow && !(await lock.allow())) return true;
+    if (!(await opened('panel', words().all, () => void menu()))) return true;
     stop();
-    const el = await drawPanelMenu(opts.panel, { lang: opts.lang(), onOpen: (p) => void page(p, () => void menu()) }).catch((e) => {
+    const el = await drawPanelMenu(opts.panel, { lang: opts.lang(), favourites: false, onOpen: (p) => void page(p, () => void menu()) }).catch((e) => {
       console.warn('[gui-web] panel menu', e);
       return null;
     });

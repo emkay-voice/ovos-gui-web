@@ -283,6 +283,9 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   the passphrase, and the file is the control panel's own, so it opens on either.
 - **Locked**: `canChange()` says whether changes can be made now (the access token is there). While they can't,
   the buttons that need it are greyed out, with a bar on top that says so and `onUnlock` behind its button.
+  In `createSettings`, a host whose lock keeps the whole panel shut gives `lock.locked()` and `lock.tryCode(code,
+  keep)`: a page then asks for the code where it would be, in the pages' own look, and is drawn once it is right
+  – the same for ⚙'s tiles, the whole menu and its pages. The whole menu leaves out the favourites ⚙ shows.
 - **Part of a page**: `only(block, index)` draws only some of a page's blocks – one part of a long page in a simple
   menu, with the whole page in the panel's own menu. `labelKey(block.heading)` reads a block's heading.
 - `?panel=demo` shows the menu and two pages (the system plugin's and the jam band's) with a panel made up in the

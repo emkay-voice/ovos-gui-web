@@ -149,4 +149,50 @@ describe('the settings shell', () => {
     await flush();
     expect((display as unknown as { brand: ReturnType<typeof vi.fn> }).brand).toHaveBeenCalledWith({ name: 'My Distro', colors_dark: { accent: '#ff8800' } });
   });
+  it('All settings lists every page in its group, without the favourites ⚙ shows already', async () => {
+    const { s, shown } = setup();
+    expect(await s.menu()).toBe(true);
+    const menu = shown.at(-1)!.el;
+    expect([...menu.querySelectorAll('h2')].map((h) => h.textContent)).not.toContain('Favourites');
+    expect([...menu.querySelectorAll('.cp-row .cp-name')].map((n) => n.textContent)).toEqual(['Jam band', 'Mine', 'Old']);
+  });
+
+  it('locked: the page asks for the code where it would be, in the pages’ look, then draws the page', async () => {
+    let locked = true;
+    const tried: [string, boolean][] = [];
+    const allow = vi.fn(() => Promise.resolve(true));
+    const { s, shown } = setup({
+      lock: {
+        locked: () => locked, allow,
+        tryCode: (code, keep) => { tried.push([code, keep]); locked = code !== '1234'; return Promise.resolve(!locked); },
+        codeWords: () => ({ title: 'Låst', wrong: 'Forkert' }),
+      },
+    });
+    await s.menu();
+    let page = shown.at(-1)!;
+    expect(page.id).toBe('panel');
+    expect(page.el.querySelector('.cp-code h2')!.textContent).toContain('Låst');
+    const form = page.el.querySelector('form')!;
+    const input = form.querySelector('input[type=password]') as HTMLInputElement;
+    input.value = 'nope';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    expect((form.querySelector('.cp-msg.bad') as HTMLElement).hidden).toBe(false);
+    input.value = '1234';
+    (form.querySelector('input[type=checkbox]') as HTMLInputElement).checked = true;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    await flush();
+    expect(tried).toEqual([['nope', false], ['1234', true]]);
+    page = shown.at(-1)!;
+    expect(page.el.querySelector('.cp-row')).not.toBeNull();
+    expect(allow).not.toHaveBeenCalled();
+    // a pinned page and a page of parts ask too
+    locked = true;
+    await s.show('sound', 'Lyd', [{ id: 'jamband' }]);
+    expect(shown.at(-1)!.el.classList.contains('cp-code')).toBe(true);
+    // the host's own page (no panel parts) is not the panel's: no code asked
+    await s.show('backup', 'Backup', [], document.createElement('div'));
+    expect(shown.at(-1)!.el.classList.contains('cp-code')).toBe(false);
+  });
 });

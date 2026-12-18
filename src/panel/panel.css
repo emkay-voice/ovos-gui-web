@@ -126,3 +126,10 @@
 
 /* pages (or parts of them) one under the other on one screen page (createSettings().show) */
 .cp-pages { display: flex; flex-direction: column; gap: 18px; }
+
+/* locked: the page asks for the code where it would be (createSettings, lock.tryCode) */
+.cp-page.cp-code form { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; max-width: 28em; }
+.cp-page.cp-code input[type='password'] { width: 100%; }
+.cp-page .cp-check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.cp-page .cp-check span { display: flex; flex-direction: column; }
+.cp-page .cp-check small { font-size: .85em; }

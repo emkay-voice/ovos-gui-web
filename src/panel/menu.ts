@@ -13,6 +13,9 @@ export interface MenuOptions {
   onOpen: (page: PanelNavPage) => void;
   /** The heading over the menu (a host's own name for it). */
   title?: string;
+  /** The panel's favourites first, under their own heading (default true). False where they are shown
+   * already (⚙'s tiles): every page is in its own group anyway. */
+  favourites?: boolean;
 }
 
 /** How a host shows one of the pinned pages as a tile: its own name, picture and a line on how it is now. */
@@ -122,7 +125,7 @@ export function menuOf(client: PanelClient, nav: PanelNav, strings: Record<strin
   const byId = new Map(nav.pages.map((p) => [p.id, p]));
   const pinned = (nav.pinned ?? []).map((id) => byId.get(id)).filter((p): p is PanelNavPage => !!p);
   // the panel's favourites (webui.pages.pinned), headed as the panel heads them
-  if (pinned.length) root.append(groupEl(t('nav.group.favourites', 'Favourites'), pinned));
+  if (pinned.length && opts.favourites !== false) root.append(groupEl(t('nav.group.favourites', 'Favourites'), pinned));
   let more: HTMLDetailsElement | null = null;
   for (const g of nav.groups) {
     const pages = nav.pages.filter((p) => p.group === g.id);
