@@ -294,6 +294,9 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   choice, in `/api/nav` as `screen.frame_pages`), the whole menu lists only the described pages and ends with one
   row, `words.panel` (picture `panelImage`, else `allImage`), that opens the whole panel in the host's frame
   (`openFrame('')`), asked for the code first where it is locked. Otherwise every page is listed, as before.
+- **The panel in a page**: with `frameInPage: true`, a page the screen can't draw, and the whole panel's row, show
+  the panel itself in a frame inside one of the screen's pages – its title, ‹ back and × close, as every other page
+  – instead of going to the host's `openFrame`.
 - **Part of a page**: `only(block, index)` draws only some of a page's blocks – one part of a long page in a simple
   menu, with the whole page in the panel's own menu. `labelKey(block.heading)` reads a block's heading.
 - `?panel=demo` shows the menu and two pages (the system plugin's and the jam band's) with a panel made up in the

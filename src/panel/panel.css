@@ -92,6 +92,9 @@
 .cp-menu .cp-name { font-weight: 600; overflow-wrap: break-word; hyphens: auto; line-height: 1.2; }
 .cp-menu .cp-from { font-size: .8em; color: var(--cp-muted); }
 .cp-menu details.cp-more[open] { display: flex; flex-direction: column; gap: 14px; }
+/* the panel's own page in a frame, in a page of the screen's (settings frameInPage) */
+.cp-frame { display: flex; }
+.cp-frame iframe { flex: 1; width: 100%; height: min(72vh, 900px); border: 0; border-radius: 16px; background: var(--cp-card, #fff); }
 /* the whole panel's row (webui.screen.frame_pages "one"): last, a little apart */
 .cp-menu .cp-group:has(> .cp-list > .cp-whole) { margin-top: 10px; }
 /* a row's name as a text box, with its button beside it */

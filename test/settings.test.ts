@@ -100,6 +100,23 @@ describe('the settings shell', () => {
     expect(openFrame).toHaveBeenCalledWith('old');
   });
 
+  it('frameInPage: a page the screen can’t draw is the panel in a frame, in a page with ‹ back to the menu', async () => {
+    const { s, shown, openFrame } = setup({ frameInPage: true });
+    await s.menu();
+    (shown.at(-1)!.el.querySelector('[data-page=old]') as HTMLButtonElement).click();
+    await flush();
+    await flush();
+    await flush();
+    expect(openFrame).not.toHaveBeenCalled();
+    const page = shown.at(-1)!;
+    expect(page.id).toBe('frame:old');
+    expect(page.el.querySelector('iframe')?.getAttribute('src')).toBe('/panel/old');
+    page.onBack!();
+    await flush();
+    await flush();
+    expect(shown.at(-1)!.id).toBe('panel');
+  });
+
   it('full screen happens in the tap, and a tap the host takes is its own', async () => {
     const fullscreen = vi.fn();
     const onTap = vi.fn((send: string) => send === 'ovos.mine.x');

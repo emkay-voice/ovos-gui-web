@@ -133,6 +133,9 @@ export interface SettingsOptions {
   beforeOpen?: () => void;
   /** A page the screen can't draw (no controlpanel.json): the host opens it its own way, the panel in a frame. */
   openFrame?: (path: string) => void;
+  /** Show such a page, and the whole panel, in a frame inside one of the screen's pages – its title, ‹ and × as
+   * every other page – instead of handing it to the host (openFrame). */
+  frameInPage?: boolean;
   /** Taps the host does itself, before the shell's own (DrawOptions.onTap). */
   onTap?: DrawOptions['onTap'];
   /** Full screen on or off, done in the tap; default: the document's own. */
@@ -292,23 +295,31 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
 
   /** The panel itself, in the host's frame: asked for the code first where it is locked. */
   async function frame(path: string, title: string, back: () => void) {
-    if (!opts.openFrame) return;
+    if (!opts.openFrame && !opts.frameInPage) return;
     if (lock.locked && lock.tryCode && !(await opened(`frame:${path}`, title, () => void frame(path, title, back), back))) return;
-    display.closePage();
+    if (!opts.frameInPage) display.closePage();
     const ok = lock.tryCode || !lock.allow ? true : await lock.allow();
-    if (ok) opts.openFrame(path);
+    if (!ok) return;
+    if (!opts.frameInPage) return void opts.openFrame!(path);
+    // the panel's own page in a frame, in a page of the screen's look: its title, ‹ back and × close
+    stop();
+    const box = document.createElement('div');
+    box.className = 'cp-frame';
+    const f = document.createElement('iframe');
+    f.title = title;
+    f.src = opts.panel.url(path);
+    box.append(f);
+    const w = words();
+    display.showPage(box, { id: `frame:${path}`, title, closeLabel: w.close, backLabel: w.back, onBack: back, onClose: stop });
   }
 
   async function page(p: PanelNavPage, back: () => void = toSettings) {
     if (lock.locked && lock.tryCode && !(await opened(`panel:${p.id}`, p.label || '', () => void page(p, back), back))) return;
     const d = await openPanelPage(opts.panel, p.id, drawOptions()).catch(() => false as const);
     if (!d) {
-      // not a described page: the host's own way, the panel itself in a frame
-      display.closePage();
-      if (!opts.openFrame) return;
-      const ok = lock.tryCode || !lock.allow ? true : await lock.allow();
-      if (ok) opts.openFrame(String(p.path || p.id).replace(/^\//, ''));
-      return;
+      // not a described page: the panel itself in a frame – in a page of the screen's (frameInPage), or the host's
+      const strings = await opts.panel.strings(opts.lang()).catch(() => ({}) as Record<string, string>);
+      return void frame(String(p.path || p.id).replace(/^\//, ''), (p.key && strings[p.key]) || p.label || p.id, back);
     }
     stop();
     drawn = [d];
@@ -324,7 +335,7 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
     if (!(await opened('panel', words().all, () => void menu()))) return true;
     stop();
     const w0 = words();
-    const wholePanel = opts.openFrame
+    const wholePanel = opts.openFrame || opts.frameInPage
       ? { label: w0.panel, image: opts.panelImage ?? opts.allImage, onOpen: () => void frame('', w0.panel, () => void menu()) }
       : undefined;
     const el = await drawPanelMenu(opts.panel, {
