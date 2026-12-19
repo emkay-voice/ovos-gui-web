@@ -138,6 +138,8 @@ export interface SettingsOptions {
   frameInPage?: boolean;
   /** Taps the host does itself, before the shell's own (DrawOptions.onTap). */
   onTap?: DrawOptions['onTap'];
+  /** An address a button's answer opens (DrawOptions.onOpen): the host may open it itself. */
+  onOpen?: DrawOptions['onOpen'];
   /** Full screen on or off, done in the tap; default: the document's own. */
   fullscreen?: (on: boolean) => void | Promise<void>;
   /** Install as an app, in the tap; default: the browser's offer (beforeinstallprompt), when it made one. */
@@ -213,6 +215,7 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
   const drawOptions = () => ({
     lang: opts.lang(),
     onTap,
+    onOpen: opts.onOpen,
     onLocked: () => void lock.allow?.().then((ok) => ok && redraw()),
     canChange: lock.canChange,
     onUnlock: lock.unlock,

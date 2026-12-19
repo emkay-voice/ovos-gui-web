@@ -75,6 +75,13 @@ export interface DrawOptions {
   onUnlock?: () => Promise<boolean> | boolean;
   /** The host's own words for the bar (say, "Set a code first" when there is none); the page's own otherwise. */
   lockedWords?: () => { text?: string; button?: string };
+  /**
+   * A button's answer is an address to open (`"open"` in its action: a login on another service, an editor on
+   * another port). A host that opens it itself (in a page of its own, as a QR code on a screen without a browser)
+   * returns true. Otherwise a window is opened in the tap, and goes there once the answer comes; where the browser
+   * opens none, the address is shown as a link under the button.
+   */
+  onOpen?: (url: string) => boolean | void;
 }
 
 /** The key of a label ("browserdevice.sound"), whether it came as a key or as {key, en}. */
@@ -175,7 +182,7 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
     };
   }
 
-  type Action = { label?: Label; send?: string; data?: unknown; ref?: string; download?: unknown; lock?: 'optional' | 'required'; confirm?: Label; confirm_text?: string; done?: Label; privileged?: boolean; secondary?: boolean; when?: string };
+  type Action = { label?: Label; send?: string; data?: unknown; ref?: string; download?: unknown; open?: string; lock?: 'optional' | 'required'; confirm?: Label; confirm_text?: string; done?: Label; privileged?: boolean; secondary?: boolean; when?: string };
 
   function button(action: Action, onClick: () => void): HTMLButtonElement {
     const b = el('button', '', t(action.label)) as HTMLButtonElement;
@@ -306,16 +313,46 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
         after?.(null);
         return;
       }
+      // opened now, in the tap, so no popup blocker stops it; it goes to the address once the answer comes
+      const win = action.open && !opts.onOpen ? window.open('', '_blank') : null;
       client
         .post(id, action.privileged === false ? '/act-open' : '/act', { ref: action.ref, key, params })
         .then((r) => {
+          if (action.open) {
+            const url = get(r, action.open);
+            if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+              if (opts.onOpen?.(url) === true) {
+                // the host opened it
+              } else if (win) {
+                win.opener = null;
+                win.location.href = url;
+              } else {
+                say('');
+                openLink(at, url, t(action.label ?? 'common.more'));
+                return;
+              }
+            } else win?.close();
+          }
           say(t(action.done || 'common.done'));
           after?.(r);
         })
-        .catch((e) => say(why(e), true));
+        .catch((e) => {
+          win?.close();
+          say(why(e), true);
+        });
     };
     if (action.confirm || action.confirm_text) ask(action, at, go, say);
     else go();
+  }
+
+  /** Where no window could be opened: the address as a link under the button, to tap. */
+  function openLink(at: HTMLElement, url: string, label: string) {
+    at.parentElement?.querySelector(':scope > a.cp-open')?.remove();
+    const a = el('a', 'cp-link cp-open', `${label} ↗`) as HTMLAnchorElement;
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    at.after(a);
   }
 
   function section(block: { heading?: Label }): HTMLElement {

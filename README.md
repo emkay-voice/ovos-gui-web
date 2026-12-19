@@ -252,12 +252,15 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
 - **A button the host does itself**: `onTap(send, {key, data})` is called in the tap, before anything goes to the
   panel. The browser allows some things only in a tap – full screen, installing as an app, asking for the
   microphone – and an answer back over the panel and the bus could come too late. Return `true` and nothing is sent.
+- **A button whose answer is an address** (`"open"` in the panel's action): a window is opened in the tap and goes
+  there once the answer comes – a login on another service, an editor on another port; where the browser opens none,
+  the address is a link under the button. `onOpen(url)` lets the host open it itself; return `true`.
 - **On the screen like a skill's page**: `display.showPage(el, {title, onClose})` shows a page of the host's own – a
   panel page, a settings page – as a skill's page is shown, the face as the badge, × at the top; a tap on it doesn't
   listen, a swipe sideways closes it. A skill's page that comes right after a tap on it (*Start on the device*)
   takes its place, so what was started is seen; otherwise skills' pages wait under it. With `onBack` there is a ‹
   beside the title too, back to where the page was opened from (a menu) – the host says where.
-- **The settings shell** (`createSettings(display, {panel, lang, words, lock, tile, extraTiles, around, openFrame, onTap})`):
+- **The settings shell** (`createSettings(display, {panel, lang, words, lock, tile, extraTiles, around, openFrame, onTap, onOpen})`):
   ⚙ as the pinned pages and *All settings*, the panel's whole menu, pages and parts of pages on the screen, ‹ one
   step back with the face staying at the side, full screen and installing done in the tap, and a page the screen
   can't draw handed to the host. The same for every host; a host gives its lock, its look for a tile and tiles and

@@ -197,6 +197,42 @@ describe('a described page on the screen', () => {
     ]);
   });
 
+  it('a button whose answer is an address: opened in the tap, sent there once it comes; a link where no window opens; the host may open it', async () => {
+    const answers = { '/act b0.a0': { login: { url: 'https://ha.local:8123/auth?x=1' } }, '/act b0.a1': { url: 'javascript:alert(1)' } };
+    const blocks = [{ type: 'actions', ref: 'b0', actions: [
+      { ref: 'b0.a0', label: { key: 'x.login', en: 'Log in' }, send: 'ovos.x.login', open: 'login.url' },
+      { ref: 'b0.a1', label: 'x.bad', send: 'ovos.x.bad', open: 'url' },
+    ] }];
+    const win = { opener: {}, location: { href: '' }, close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(win as unknown as Window);
+    let d = drawPanelPage(fake(answers).client, page(blocks), { lang: 'en' });
+    let buttons = [...d.el.querySelectorAll('button')] as HTMLButtonElement[];
+    buttons[0].click();
+    expect(open).toHaveBeenCalledTimes(1); // in the tap
+    await flush();
+    expect(win.location.href).toBe('https://ha.local:8123/auth?x=1');
+    expect(win.opener).toBeNull();
+    buttons[1].click();
+    await flush();
+    expect(win.close).toHaveBeenCalled(); // not http(s): nothing is opened
+
+    open.mockReturnValue(null); // a browser that opens no window
+    d = drawPanelPage(fake(answers).client, page(blocks), { lang: 'en' });
+    (d.el.querySelector('button') as HTMLButtonElement).click();
+    await flush();
+    const a = d.el.querySelector('a.cp-open') as HTMLAnchorElement;
+    expect([a.textContent, a.getAttribute('href'), a.target]).toEqual(['Log in ↗', 'https://ha.local:8123/auth?x=1', '_blank']);
+
+    open.mockClear();
+    const onOpen = vi.fn(() => true);
+    d = drawPanelPage(fake(answers).client, page(blocks), { lang: 'en', onOpen });
+    (d.el.querySelector('button') as HTMLButtonElement).click();
+    await flush();
+    expect(open).not.toHaveBeenCalled();
+    expect(onOpen).toHaveBeenCalledWith('https://ha.local:8123/auth?x=1');
+    open.mockRestore();
+  });
+
   it('locked: the buttons that need the token are greyed out, with a bar that unlocks; open ones stay', async () => {
     const { client } = fake();
     let open = false;
