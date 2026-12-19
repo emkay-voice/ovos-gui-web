@@ -187,7 +187,13 @@ function iconEl(client: PanelClient, icon: string | null | undefined, image?: st
   }
   const el = document.createElement('span');
   el.className = 'cp-icon';
-  el.style.setProperty('--icon', `url("${absolute(iconUrl(client, icon))}")`);
+  const url = iconUrl(client, icon);
+  el.style.setProperty('--icon', `url("${absolute(url)}")`);
+  // a panel reached with a token (from another site): the icon fetched with it, as the mask can't send it
+  if (client.asset && !DATA_SVG.test(url)) {
+    const path = url.startsWith(client.url('')) ? url.slice(client.url('').length) : null;
+    if (path) void client.asset(path).then((own) => own && el.style.setProperty('--icon', `url("${own}")`));
+  }
   return el;
 }
 

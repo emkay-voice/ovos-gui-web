@@ -57,3 +57,24 @@ describe('the panel’s menu, read again', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('a panel reached with a token (another site, signed with a key)', () => {
+  it('its words, icons and the QR library are fetched with the token; with none, nothing changes', async () => {
+    const asked: { url: string; auth: string | null }[] = [];
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      asked.push({ url: String(input), auth: new Headers(init?.headers).get('Authorization') });
+      return new Response(String(input).endsWith('.json') ? '{"a": "b"}' : '<svg/>', { status: 200 });
+    });
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x' }));
+    const keyed = httpPanel('https://house.local/panel/', { token: () => 'k1', fetch: fetcher as unknown as typeof fetch });
+    expect(await keyed.strings('da-DK')).toEqual({ a: 'b' });
+    expect(await keyed.asset!('static/nav/skills.svg')).toBe('blob:x');
+    expect(await keyed.asset!('/static/nav/skills.svg')).toBe('blob:x');
+    expect(asked.map((a) => [a.url, a.auth])).toEqual([
+      ['https://house.local/panel/static/i18n/da.json', 'Bearer k1'],
+      ['https://house.local/panel/static/nav/skills.svg', 'Bearer k1'],
+    ]);
+    const own = httpPanel('panel/', { fetch: fetcher as unknown as typeof fetch });
+    expect(await own.asset!('static/nav/skills.svg')).toBeNull();
+  });
+});

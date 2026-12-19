@@ -1135,9 +1135,10 @@ let qrLoading: Promise<QrLib> | null = null;
 function qrLib(client: PanelClient): Promise<QrLib> {
   const w = window as unknown as { qrcode?: QrLib };
   if (w.qrcode) return Promise.resolve(w.qrcode);
-  qrLoading ??= new Promise<QrLib>((ok, fail) => {
+  qrLoading ??= new Promise<QrLib>(async (ok, fail) => {
     const s = document.createElement('script');
-    s.src = client.url('static/vendor/qrcode/qrcode.js');
+    // a panel reached with a token (from another site): the script fetched with it, as a script tag can't send it
+    s.src = (await client.asset?.('static/vendor/qrcode/qrcode.js').catch(() => null)) ?? client.url('static/vendor/qrcode/qrcode.js');
     s.onload = () => (w.qrcode ? ok(w.qrcode) : fail(new Error('no QR library')));
     s.onerror = () => {
       qrLoading = null;

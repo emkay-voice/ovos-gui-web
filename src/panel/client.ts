@@ -87,6 +87,12 @@ export interface PanelClient {
   strings(lang: string): Promise<Record<string, string>>;
   /** An address under the panel (a page's pictures, a menu icon, the QR library). */
   url(path: string): string;
+  /**
+   * A file under the panel as an address that needs no token: for a panel reached with one (another site's screen,
+   * signed with a key), where an icon or a script can't send it – the file fetched with the token, as a blob: URL.
+   * null where the address itself does (no token: a cookie or the panel's own origin signs it).
+   */
+  asset?(path: string): Promise<string | null>;
   /** The Setup guide's steps, in order (/api/setup/guide): the panel's own by id, a distribution's as described pages. */
   guide?(): Promise<PanelGuide>;
   /** The distribution's name, logo and colours (webui.branding), when the panel says them (/static/branding.json). */
@@ -130,6 +136,8 @@ export function httpPanel(base: string, opts: HttpPanelOptions = {}): PanelClien
   // that half menu until the page is loaded again
   let navCache: Promise<PanelNav> | null = null, navAt = 0;
   const strCache = new Map<string, Promise<Record<string, string>>>();
+  // files fetched with the token (asset), by path: each once
+  const assets = new Map<string, Promise<string | null>>();
   return {
     url,
     page: (id, lang) => go(cp(id, `/page?lang=${encodeURIComponent(lang)}`), { headers: headers(false) }).then(answer) as Promise<PanelPage>,
@@ -172,12 +180,25 @@ export function httpPanel(base: string, opts: HttpPanelOptions = {}): PanelClien
       const short = lang.toLowerCase().split(/[-_]/)[0] || 'en';
       let s = strCache.get(short);
       if (!s) {
-        s = go(url(`static/i18n/${short}.json`))
+        // with the token: a panel that keeps its words behind it, reached from another site with a key
+        s = go(url(`static/i18n/${short}.json`), { headers: headers(false) })
           .then((r) => (r.ok ? (r.json() as Promise<Record<string, string>>) : {}))
           .catch(() => ({}));
         strCache.set(short, s);
       }
       return s;
+    },
+    asset(path) {
+      if (!opts.token?.()) return Promise.resolve(null);
+      const p = path.replace(/^\//, '');
+      let a = assets.get(p);
+      if (!a) {
+        a = go(url(p), { headers: headers(false) })
+          .then(async (r) => (r.ok ? URL.createObjectURL(await r.blob()) : null))
+          .catch(() => null);
+        assets.set(p, a);
+      }
+      return a;
     },
   };
 }
