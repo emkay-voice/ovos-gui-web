@@ -21,12 +21,17 @@ export interface PanelNavPage {
   icon?: string | null;
   package?: string;
   from?: string;
+  /** Drawn from a controlpanel.json: a screen can draw it. Without it, it opens the panel itself in a frame. */
+  described?: boolean;
 }
 
 export interface PanelNav {
   groups: PanelNavGroup[];
   pages: PanelNavPage[];
   pinned?: string[];
+  /** The distribution's choices for a screen (webui.screen): `frame_pages` "one" lists only the pages a screen
+   * draws, and ends the menu with one row for the whole panel; "list" (or none) lists every page. */
+  screen?: { frame_pages?: 'list' | 'one' };
 }
 
 /** A described page as /api/cp/<id>/page gives it. */

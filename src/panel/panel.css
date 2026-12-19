@@ -92,6 +92,8 @@
 .cp-menu .cp-name { font-weight: 600; overflow-wrap: break-word; hyphens: auto; line-height: 1.2; }
 .cp-menu .cp-from { font-size: .8em; color: var(--cp-muted); }
 .cp-menu details.cp-more[open] { display: flex; flex-direction: column; gap: 14px; }
+/* the whole panel's row (webui.screen.frame_pages "one"): last, a little apart */
+.cp-menu .cp-group:has(> .cp-list > .cp-whole) { margin-top: 10px; }
 /* a row's name as a text box, with its button beside it */
 .cp-page .cp-list li .row > input[type='text'] { flex: 1 1 140px; width: auto; min-width: 0; }
 

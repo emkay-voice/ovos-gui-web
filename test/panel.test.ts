@@ -307,6 +307,43 @@ describe('the panel’s menu', () => {
   });
 });
 
+describe('a screen that lists only the pages it draws (webui.screen.frame_pages)', () => {
+  const nav = (frame?: 'list' | 'one') => ({
+    groups: [
+      { id: 'voice', label: 'Voice', level: 'everyday' },
+      { id: 'tools', label: 'Tools', level: 'advanced' },
+    ],
+    pages: [
+      { id: 'voice', path: '/voice', label: 'Voice', group: 'voice', described: true },
+      { id: 'about', path: '/about', label: 'About', group: 'voice' },
+      { id: 'intents', path: '/intents', label: 'Intents', group: 'tools' },
+    ],
+    ...(frame ? { screen: { frame_pages: frame } } : {}),
+  });
+  const ids = (m: HTMLElement) => [...m.querySelectorAll('.cp-row')].map((b) => (b as HTMLElement).dataset.page);
+
+  it('"one": only the described pages, then one row that opens the whole panel', () => {
+    const { client } = fake();
+    const whole = vi.fn();
+    const m = menuOf(client, nav('one'), {}, { lang: 'da', onOpen: vi.fn(), wholePanel: { label: 'OVOS-kontrolpanel', image: 'menu/panel.svg', onOpen: whole } });
+    expect(ids(m)).toEqual(['voice', '']);
+    expect(m.querySelector('details.cp-more')).toBeNull();
+    const row = m.querySelector('.cp-whole') as HTMLButtonElement;
+    expect(row.textContent).toContain('OVOS-kontrolpanel');
+    expect(row.querySelector('img')?.getAttribute('src')).toBe('menu/panel.svg');
+    row.click();
+    expect(whole).toHaveBeenCalled();
+  });
+
+  it('"list", none, or a host without a frame: every page, as before', () => {
+    const { client } = fake();
+    const wholePanel = { label: 'Panel', onOpen: vi.fn() };
+    expect(ids(menuOf(client, nav('list'), {}, { lang: 'da', onOpen: vi.fn(), wholePanel }))).toEqual(['voice', 'about', 'intents']);
+    expect(ids(menuOf(client, nav(), {}, { lang: 'da', onOpen: vi.fn(), wholePanel }))).toEqual(['voice', 'about', 'intents']);
+    expect(ids(menuOf(client, nav('one'), {}, { lang: 'da', onOpen: vi.fn() }))).toEqual(['voice', 'about', 'intents']);
+  });
+});
+
 describe('the pinned pages as a host’s settings', () => {
   it('in the panel’s order, at most max, with the host’s look, and the whole menu last', () => {
     const { client } = fake();

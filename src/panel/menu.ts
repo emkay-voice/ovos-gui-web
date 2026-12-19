@@ -16,6 +16,9 @@ export interface MenuOptions {
   /** The panel's favourites first, under their own heading (default true). False where they are shown
    * already (⚙'s tiles): every page is in its own group anyway. */
   favourites?: boolean;
+  /** The whole panel, in the host's frame. When the panel says `screen.frame_pages: "one"` (webui.screen), the
+   * pages a screen can't draw are left out and this is the menu's last row instead; otherwise unused. */
+  wholePanel?: { label: string; image?: string; onOpen: () => void };
 }
 
 /** How a host shows one of the pinned pages as a tile: its own name, picture and a line on how it is now. */
@@ -126,9 +129,12 @@ export function menuOf(client: PanelClient, nav: PanelNav, strings: Record<strin
   const pinned = (nav.pinned ?? []).map((id) => byId.get(id)).filter((p): p is PanelNavPage => !!p);
   // the panel's favourites (webui.pages.pinned), headed as the panel heads them
   if (pinned.length && opts.favourites !== false) root.append(groupEl(t('nav.group.favourites', 'Favourites'), pinned));
+  // a distribution's screen may list only the pages it draws, and one row for the panel itself (webui.screen)
+  const one = nav.screen?.frame_pages === 'one' && !!opts.wholePanel;
+  const listed = one ? nav.pages.filter((p) => p.described) : nav.pages;
   let more: HTMLDetailsElement | null = null;
   for (const g of nav.groups) {
-    const pages = nav.pages.filter((p) => p.group === g.id);
+    const pages = listed.filter((p) => p.group === g.id);
     if (!pages.length) continue;
     // the panel's own everyday pages have no heading in its menu either
     const el = groupEl(g.id === 'everyday' ? '' : t(g.key ?? `nav.group.${g.id}`, g.label ?? g.id), pages);
@@ -144,6 +150,30 @@ export function menuOf(client: PanelClient, nav: PanelNav, strings: Record<strin
     } else root.append(el);
   }
   if (more) root.append(more);
+  if (one) {
+    const w = opts.wholePanel!;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cp-row cp-whole';
+    b.dataset.page = '';
+    b.title = w.label;
+    const text = document.createElement('span');
+    text.className = 'cp-row-text';
+    text.append(nameEl(w.label));
+    const go = document.createElement('span');
+    go.className = 'cp-go';
+    go.setAttribute('aria-hidden', 'true');
+    go.textContent = '›';
+    b.append(iconEl(client, null, w.image), text, go);
+    b.addEventListener('click', () => w.onOpen());
+    const g = document.createElement('section');
+    g.className = 'cp-group';
+    const list = document.createElement('div');
+    list.className = 'cp-list';
+    list.append(b);
+    g.append(list);
+    root.append(g);
+  }
   return root;
 }
 

@@ -290,6 +290,10 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
 - **The Setup guide**: `settings.guide(title)` walks the panel's Setup guide on one page, in the order the panel
   gives (`/api/setup/guide`): the panel's own steps from its Setup page, a distribution's own as their pages – the
   first start of a device with no browser near it.
+- **Only what the screen draws**: when the panel says `webui.screen.frame_pages: "one"` (a distribution's
+  choice, in `/api/nav` as `screen.frame_pages`), the whole menu lists only the described pages and ends with one
+  row, `words.panel` (picture `panelImage`, else `allImage`), that opens the whole panel in the host's frame
+  (`openFrame('')`), asked for the code first where it is locked. Otherwise every page is listed, as before.
 - **Part of a page**: `only(block, index)` draws only some of a page's blocks – one part of a long page in a simple
   menu, with the whole page in the panel's own menu. `labelKey(block.heading)` reads a block's heading.
 - `?panel=demo` shows the menu and two pages (the system plugin's and the jam band's) with a panel made up in the

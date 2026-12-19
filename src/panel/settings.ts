@@ -47,8 +47,12 @@ export interface SettingsWords {
   back: string;
   /** The Setup guide's title (Settings.guide). */
   setup: string;
+  /** The whole panel in the host's frame: the menu's last row when the panel says webui.screen.frame_pages "one". */
+  panel: string;
 }
-const WORDS: SettingsWords = { settings: 'Settings', all: 'All settings', close: 'Close', back: 'Back', setup: 'Setup' };
+const WORDS: SettingsWords = {
+  settings: 'Settings', all: 'All settings', close: 'Close', back: 'Back', setup: 'Setup', panel: 'Control panel',
+};
 
 /** A part of the screen's page: a panel page, or some of its blocks. */
 export interface PagePart {
@@ -119,6 +123,8 @@ export interface SettingsOptions {
   tile?: (page: PanelNavPage) => SettingsTile | null | undefined;
   /** ⚙'s last tile, the whole menu: the host's picture for it. */
   allImage?: string;
+  /** The whole panel's row (webui.screen.frame_pages "one"): the host's picture for it; default allImage. */
+  panelImage?: string;
   /** Tiles of the host's own after the pinned ones (a developers' corner when it is on). */
   extraTiles?: () => { label: string; image?: string; open: () => void }[];
   /** Elements of the host's own above and below ⚙'s tiles (a lock bar, a storage line); `closed` when ⚙ closes. */
@@ -284,6 +290,15 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
     });
   }
 
+  /** The panel itself, in the host's frame: asked for the code first where it is locked. */
+  async function frame(path: string, title: string, back: () => void) {
+    if (!opts.openFrame) return;
+    if (lock.locked && lock.tryCode && !(await opened(`frame:${path}`, title, () => void frame(path, title, back), back))) return;
+    display.closePage();
+    const ok = lock.tryCode || !lock.allow ? true : await lock.allow();
+    if (ok) opts.openFrame(path);
+  }
+
   async function page(p: PanelNavPage, back: () => void = toSettings) {
     if (lock.locked && lock.tryCode && !(await opened(`panel:${p.id}`, p.label || '', () => void page(p, back), back))) return;
     const d = await openPanelPage(opts.panel, p.id, drawOptions()).catch(() => false as const);
@@ -308,7 +323,13 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
   async function menu(): Promise<boolean> {
     if (!(await opened('panel', words().all, () => void menu()))) return true;
     stop();
-    const el = await drawPanelMenu(opts.panel, { lang: opts.lang(), favourites: false, onOpen: (p) => void page(p, () => void menu()) }).catch((e) => {
+    const w0 = words();
+    const wholePanel = opts.openFrame
+      ? { label: w0.panel, image: opts.panelImage ?? opts.allImage, onOpen: () => void frame('', w0.panel, () => void menu()) }
+      : undefined;
+    const el = await drawPanelMenu(opts.panel, {
+      lang: opts.lang(), favourites: false, wholePanel, onOpen: (p) => void page(p, () => void menu()),
+    }).catch((e) => {
       console.warn('[gui-web] panel menu', e);
       return null;
     });
