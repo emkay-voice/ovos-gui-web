@@ -25,6 +25,9 @@ export interface PanelNavPage {
   described?: boolean;
 }
 
+/** How long a menu read from the panel is used before it is asked again (ms). */
+export const NAV_FRESH_MS = 15000;
+
 export interface PanelNav {
   groups: PanelNavGroup[];
   pages: PanelNavPage[];
@@ -122,7 +125,10 @@ export function httpPanel(base: string, opts: HttpPanelOptions = {}): PanelClien
     return data;
   };
   const cp = (id: string, path: string) => url(`api/cp/${encodeURIComponent(id)}${path}`);
-  let navCache: Promise<PanelNav> | null = null;
+  // the menu is asked again after a little while: right after a start the panel may still be setting up (its
+  // pinned pages, a distribution's settings, pages of plugins still loading), and ⚙ opened then must not keep
+  // that half menu until the page is loaded again
+  let navCache: Promise<PanelNav> | null = null, navAt = 0;
   const strCache = new Map<string, Promise<Record<string, string>>>();
   return {
     url,
@@ -138,6 +144,8 @@ export function httpPanel(base: string, opts: HttpPanelOptions = {}): PanelClien
     },
     nav() {
       // /api/nav where the panel has it; else the menu every page of the panel carries (#ovos-nav)
+      if (navCache && Date.now() - navAt > NAV_FRESH_MS) navCache = null;
+      if (!navCache) navAt = Date.now();
       navCache ??= go(url('api/nav'), { headers: headers(false) })
         .then((r) => (r.ok ? (r.json() as Promise<PanelNav>) : Promise.reject(new Error(String(r.status)))))
         .catch(async () => {

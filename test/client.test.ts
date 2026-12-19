@@ -33,3 +33,27 @@ describe('Gui1Client over the replay transport', () => {
     expect(faults[0]).toContain('kitchen');
   });
 });
+
+import { httpPanel, NAV_FRESH_MS } from '../src/panel/client';
+import { vi } from 'vitest';
+
+describe('the panel’s menu, read again', () => {
+  it('a menu read right after a start is asked for again a little later', async () => {
+    let asked = 0;
+    const fetchMock = vi.fn(async () => {
+      asked++;
+      return new Response(JSON.stringify({ groups: [], pages: [], pinned: asked > 1 ? ['skills'] : [] }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const now = vi.spyOn(Date, 'now');
+    now.mockReturnValue(1000);
+    const panel = httpPanel('/panel/');
+    expect((await panel.nav()).pinned).toEqual([]);
+    expect((await panel.nav()).pinned).toEqual([]);
+    expect(asked).toBe(1);
+    now.mockReturnValue(1000 + NAV_FRESH_MS + 1);
+    expect((await panel.nav()).pinned).toEqual(['skills']);
+    now.mockRestore();
+    vi.unstubAllGlobals();
+  });
+});
