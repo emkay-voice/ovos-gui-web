@@ -116,4 +116,13 @@ describe('the settings shell with no face (mountPages)', () => {
     await flush();
     expect(onOpen).toHaveBeenCalledWith('https://house.local/emkay/');
   });
+
+  it('several fronts: a sign-in has no × either', async () => {
+    const root = document.createElement('div');
+    const host = mountPages(root, { front: ['settings', 'unlock'] });
+    host.showPage(document.createElement('div'), { id: 'unlock', title: 'Sign in' });
+    expect(root.querySelector('.host-x')).toBeNull();
+    host.showPage(document.createElement('div'), { id: 'panel:x', title: 'X' });
+    expect(root.querySelector('.host-x')).not.toBeNull();
+  });
 });

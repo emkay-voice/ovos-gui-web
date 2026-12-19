@@ -21,8 +21,9 @@ export type PageHost = Pick<Display, 'showPage' | 'closePage' | 'shell'> & {
 };
 
 export interface PagesOptions {
-  /** The page that is the front (the shell's ⚙ is 'settings'): it has no ×. */
-  front?: string;
+  /** The page that is the front (the shell's ⚙ is 'settings'): it has no ×. Several, for pages with nothing under
+   * them either – a sign-in (the shell's 'unlock'), the first code ('code'). The first wears the logo. */
+  front?: string | string[];
   /** A page was closed and none is left: the host shows its front again. */
   onEmpty?: () => void;
   /** Shown before the first page comes. */
@@ -37,7 +38,7 @@ export interface Pages extends PageHost {
 }
 
 export function mountPages(root: HTMLElement, opts: PagesOptions = {}): Pages {
-  const front = opts.front ?? 'settings';
+  const fronts = ([] as string[]).concat(opts.front ?? 'settings');
   const area = h('div', { class: 'page-area', 'aria-live': 'polite' });
   const el = h('div', { class: 'gui1-display content pages-only' }, area);
   if (opts.loading) area.append(h('p', { class: 'pages-loading' }, opts.loading));
@@ -59,13 +60,13 @@ export function mountPages(root: HTMLElement, opts: PagesOptions = {}): Pages {
 
   const showPage: Display['showPage'] = (page, o = {}) => {
     const id = o.id ?? 'host';
-    const isFront = id === front;
+    const isFront = fronts.includes(id);
     const back = o.onBack ? h('button', { class: 'host-back', 'aria-label': o.backLabel ?? 'Back', onclick: () => o.onBack!() }, '‹') : null;
     const x = isFront ? null : h('button', { class: 'host-x', 'aria-label': o.closeLabel ?? 'Close', onclick: () => closePage() }, '×');
     const title = h('h1', {});
     // the front wears the distribution's logo and name before its title
-    if (isFront && logo) title.append(h('img', { class: 'pages-logo', src: logo, alt: '' }));
-    title.append(o.title ?? (isFront ? name : ''));
+    if (id === fronts[0] && logo) title.append(h('img', { class: 'pages-logo', src: logo, alt: '' }));
+    title.append(o.title ?? (id === fronts[0] ? name : ''));
     const head = h('div', { class: 'host-head' }, ...(back ? [back] : []), title, ...(x ? [x] : [h('span')]));
     const wrap = h('section', { class: 'page host-page' }, head, page);
     const was = shown;

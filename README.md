@@ -267,7 +267,8 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   pages of its own (#8).
 - **The settings shell with no face** (`mountPages(root, {front, onEmpty})`): the same pages on a web page of the
   host's own – a house server's page, a setup page in a browser – with no face and no GUI-1: a page fills it with ‹,
-  its title and ×, ⚙ is the front (no ×) with the distribution's logo and name, and a closed page goes back to it.
+  its title and ×, ⚙ is the front (no ×; `front` may name more, as a sign-in) with the distribution's logo and name,
+  and a closed page goes back to it.
   `createSettings` takes it as it takes a screen. `unlock()` shows the lock's page first, for a host whose sign-in
   comes before anything is drawn; a lock whose words give no `keep` has no tick. `frameUrl` says where the panel's own
   pages are for a frame when its API is proxied under the host's address.
