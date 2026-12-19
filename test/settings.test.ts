@@ -110,7 +110,7 @@ describe('the settings shell', () => {
     expect(openFrame).not.toHaveBeenCalled();
     const page = shown.at(-1)!;
     expect(page.id).toBe('frame:old');
-    expect(page.el.querySelector('iframe')?.getAttribute('src')).toBe('/panel/old');
+    expect(page.el.querySelector('iframe')?.getAttribute('src')).toBe('/panel/old?bare=1');
     page.onBack!();
     await flush();
     await flush();

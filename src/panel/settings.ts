@@ -307,7 +307,9 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
     box.className = 'cp-frame';
     const f = document.createElement('iframe');
     f.title = title;
-    f.src = opts.panel.url(path);
+    // bare: the panel leaves its own header out, since this page has the title and the way back (ovos-control-panel)
+    const u = opts.panel.url(path);
+    f.src = `${u}${u.includes('?') ? '&' : '?'}bare=1`;
     box.append(f);
     const w = words();
     display.showPage(box, { id: `frame:${path}`, title, closeLabel: w.close, backLabel: w.back, onBack: back, onClose: stop });
