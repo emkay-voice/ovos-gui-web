@@ -1,0 +1,45 @@
+# The bus messages this repo sends and hears – read by the Emkay technical manual
+# (emkay.ai/technical-manual), format: github.com/emkay-voice/design/blob/main/guide/bus.md
+
+emits:
+  ovos.alerts.cancel_alarm:
+    when: 'a button on the screen: cancel the alarm (ovos-skill-alerts'' page)'
+  ovos.alerts.cancel_timer:
+    when: 'a button on the screen: cancel the timer (ovos-skill-alerts'' page)'
+  ovos.alerts.snooze_alarm:
+    when: 'a button on the screen: snooze the alarm (ovos-skill-alerts'' page)'
+  repeat.toggle:
+    when: 'a player button on the screen: repeat on/off'
+  shuffle.toggle:
+    when: 'a player button on the screen: shuffle on/off'
+  volume.set:
+    when: the volume slider on the screen
+listens:
+  mycroft.events.triggered:
+    does: 'draws the screen: an event for a page (legacy GUI protocol)'
+  mycroft.gui.list.insert:
+    does: 'draws the screen: pages shown (legacy GUI protocol)'
+  mycroft.gui.list.move:
+    does: 'draws the screen: pages moved (legacy GUI protocol)'
+  mycroft.gui.list.remove:
+    does: 'draws the screen: pages taken off (legacy GUI protocol)'
+  mycroft.session.delete:
+    does: 'draws the screen: a page''s value deleted (legacy GUI protocol)'
+  mycroft.session.list.insert:
+    does: 'draws the screen: a page''s list changed (legacy GUI protocol)'
+  mycroft.session.list.move:
+    does: 'draws the screen: a page''s list changed (legacy GUI protocol)'
+  mycroft.session.list.remove:
+    does: 'draws the screen: a page''s list changed (legacy GUI protocol)'
+  mycroft.session.list.update:
+    does: 'draws the screen: a page''s list changed (legacy GUI protocol)'
+  mycroft.session.set:
+    does: 'draws the screen: a page''s values (legacy GUI protocol)'
+  ovos.screen.settings.get:
+    does: 'control panel''s Screen page: answers with the screen''s own settings (face, size, theme …)'
+  ovos.screen.settings.set:
+    does: 'control panel''s Screen page: saves the screen''s own settings'
+  set.meta:
+    does: 'draws the screen: the player''s title and artist'
+  stop:
+    does: takes the page off and lets the face rest
