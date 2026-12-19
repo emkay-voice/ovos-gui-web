@@ -108,6 +108,18 @@ export interface Branding {
 }
 const BRAND_VARS = ['bg', 'card', 'ink', 'muted', 'line', 'accent', 'ok', 'warn', 'bad'];
 
+/** A distribution's dark colours on an element of the screen's look: only the theme's own variables, and only a
+ * plain colour, so nothing else reaches the style. null takes them off again. */
+export function applyBrand(el: HTMLElement, b: Branding | null): void {
+  for (const k of BRAND_VARS) el.style.removeProperty(`--${k}`);
+  delete el.dataset.brand;
+  if (!b) return;
+  for (const [k, v] of Object.entries(b.colors_dark ?? {})) {
+    if (BRAND_VARS.includes(k) && /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla)\(\s*[0-9.%\s,/]+\))$/i.test(v)) el.style.setProperty(`--${k}`, v);
+  }
+  if (b.name) el.dataset.brand = b.name;
+}
+
 export function mount(root: HTMLElement, options: DisplayOptions): Display {
   const canvas = h('canvas', { 'aria-hidden': 'true' }) as HTMLCanvasElement;
   const talk = h('button', { class: 'face', 'aria-label': 'Talk', onclick: () => options.onTalk?.() }, canvas);
@@ -678,13 +690,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     },
     shell,
     brand(b) {
-      for (const k of BRAND_VARS) display.style.removeProperty(`--${k}`);
-      if (!b) return;
-      for (const [k, v] of Object.entries(b.colors_dark ?? {})) {
-        // only the theme's own variables, and only a plain colour: nothing else reaches the style
-        if (BRAND_VARS.includes(k) && /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla)\(\s*[0-9.%\s,/]+\))$/i.test(v)) display.style.setProperty(`--${k}`, v);
-      }
-      if (b.name) display.dataset.brand = b.name;
+      applyBrand(display, b);
     },
     setMotion: (motion: 'full' | 'cut') => {
       view.forceStill = motion === 'cut';

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ovos-gui-web"
-version = "0.2.0a60"
+version = "0.2.0a61"
 description = "ovos-gui-web's own page in the OVOS control panel: how the screen looks"
 readme = "README.md"
 license = {text = "Apache-2.0"}

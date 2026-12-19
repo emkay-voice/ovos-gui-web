@@ -265,6 +265,12 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   step back with the face staying at the side, full screen and installing done in the tap, and a page the screen
   can't draw handed to the host. The same for every host; a host gives its lock, its look for a tile and tiles and
   pages of its own (#8).
+- **The settings shell with no face** (`mountPages(root, {front, onEmpty})`): the same pages on a web page of the
+  host's own – a house server's page, a setup page in a browser – with no face and no GUI-1: a page fills it with ‹,
+  its title and ×, ⚙ is the front (no ×) with the distribution's logo and name, and a closed page goes back to it.
+  `createSettings` takes it as it takes a screen. `unlock()` shows the lock's page first, for a host whose sign-in
+  comes before anything is drawn; a lock whose words give no `keep` has no tick. `frameUrl` says where the panel's own
+  pages are for a frame when its API is proxied under the host's address.
 - **A distribution's look**: the settings shell wears the panel's `webui.branding` (`/static/branding.json`): the
   dark colours on the screen's own variables (bg, card, ink, muted, line, accent, ok, warn, bad), only plain colour
   values. `display.brand(...)` for a host that brands it itself (`brand: false`).

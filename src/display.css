@@ -275,3 +275,11 @@ li.tap:active { transform: scale(.97); }
 .host-page .host-x, .host-page .host-back { border: 0; background: transparent; color: var(--muted); font-size: 1.8em; line-height: 1; min-width: 44px; min-height: 44px; border-radius: 50%; cursor: pointer; }
 .host-page .host-x:hover, .host-page .host-x:focus-visible, .host-page .host-back:hover, .host-page .host-back:focus-visible { color: var(--ink); background: var(--card); }
 .host-page .host-back { font-size: 2.2em; }
+
+/* The settings shell with no face (panel/pagehost.ts, mountPages): the pages fill a page of the host's own, read
+   from the top and scrolled with the window, as wide as reads well. */
+.gui1-display.pages-only { position: relative; inset: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; container-type: inline-size; }
+.gui1-display.pages-only .page-area { position: static; display: block; }
+.gui1-display.pages-only .page { height: auto; overflow: visible; max-width: 960px; margin: 0 auto; font-size: clamp(16px, 2.2vw, 20px); }
+.gui1-display.pages-only .pages-logo { height: 1.1em; width: auto; vertical-align: -0.15em; margin-right: .4em; }
+.gui1-display.pages-only .pages-loading { padding: 32px; color: var(--muted); text-align: center; }

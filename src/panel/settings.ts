@@ -14,7 +14,7 @@
 import { type PanelClient, type PanelNavPage, type PanelBlock } from './client';
 import { labelKey, type DrawOptions, type DrawnPage } from './draw';
 import { drawPanelMenu, drawPinnedMenu, openPanelPage, type TileLook } from './menu';
-import type { Display } from '../display';
+import type { PageHost } from './pagehost';
 import type { Slot } from '../shell';
 
 /**
@@ -133,6 +133,9 @@ export interface SettingsOptions {
   beforeOpen?: () => void;
   /** A page the screen can't draw (no controlpanel.json): the host opens it its own way, the panel in a frame. */
   openFrame?: (path: string) => void;
+  /** Where the panel's own pages are, for a frame, when not where its API is (the API proxied under a host's own
+   * address, the panel itself on its own): the address of a path; default the panel client's. */
+  frameUrl?: (path: string) => string;
   /** Show such a page, and the whole panel, in a frame inside one of the screen's pages – its title, ‹ and × as
    * every other page – instead of handing it to the host (openFrame). */
   frameInPage?: boolean;
@@ -162,6 +165,9 @@ export interface Settings {
   guide(title?: string): Promise<boolean>;
   /** No code yet: a page asking for the first one, in the pages' look (lock.setCode). True once it is set. */
   newCode(): Promise<boolean>;
+  /** The lock's own page, for a host that must be unlocked before anything is drawn (a sign-in): true once it is
+   * open – at once when it is not locked, or has no lock. */
+  unlock(title?: string): Promise<boolean>;
   /** Ask the pages on the screen again. */
   redraw(): void;
   /** Places the corners' buttons; returns a function that takes them away again. */
@@ -177,7 +183,7 @@ if (typeof window !== 'undefined') {
   });
 }
 
-export function createSettings(display: Display, opts: SettingsOptions): Settings {
+export function createSettings(display: PageHost, opts: SettingsOptions): Settings {
   const words = (): SettingsWords => ({ ...WORDS, ...(typeof opts.words === 'function' ? opts.words() : opts.words) });
   const lock = opts.lock ?? {};
   let drawn: DrawnPage[] = [];
@@ -188,7 +194,10 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
   };
   lock.onChange?.(() => drawn.forEach((d) => d.lockChanged()));
   // the distribution's own look: the panel's webui.branding, the same colours its own pages wear
-  if (opts.brand !== false) void opts.panel.branding?.().then((b) => b && display.brand?.(b));
+  // its logo as an address under the panel, so it shows where the panel's API is proxied too ('/panel/')
+  if (opts.brand !== false) void opts.panel.branding?.().then((b) => b && display.brand?.({
+    ...b, logo: b.logo && b.logo.startsWith('/') && !b.logo.startsWith('//') ? opts.panel.url(b.logo) : b.logo,
+  }));
 
   const onTap: DrawOptions['onTap'] = (send, info) => {
     if (opts.onTap?.(send, info) === true) return true;
@@ -245,6 +254,8 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
       const keepText = document.createElement('span');
       keepText.append(w.keep, Object.assign(document.createElement('small'), { className: 'hint', textContent: w.keepHint }));
       keep.append(tick, keepText);
+      // no words for it: the host's lock has nothing to keep (a sign-in that lasts by itself)
+      keep.hidden = !w.keep;
       const err = Object.assign(document.createElement('p'), { className: 'cp-msg bad', hidden: true, textContent: w.wrong });
       const ok = Object.assign(document.createElement('button'), { type: 'submit', textContent: w.unlock });
       form.append(h, hint, input, keep, err, ok);
@@ -311,7 +322,7 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
     const f = document.createElement('iframe');
     f.title = title;
     // bare: the panel leaves its own header out, since this page has the title and the way back (ovos-control-panel)
-    const u = opts.panel.url(path);
+    const u = opts.frameUrl ? opts.frameUrl(path) : opts.panel.url(path);
     f.src = `${u}${u.includes('?') ? '&' : '?'}bare=1`;
     box.append(f);
     const w = words();
@@ -464,6 +475,8 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
       const keepText = document.createElement('span');
       keepText.append(w.keep, Object.assign(document.createElement('small'), { className: 'hint', textContent: w.keepHint }));
       keep.append(tick, keepText);
+      // no words for it: the host's lock has nothing to keep (a sign-in that lasts by itself)
+      keep.hidden = !w.keep;
       const err = Object.assign(document.createElement('p'), { className: 'cp-msg bad', hidden: true });
       const ok = Object.assign(document.createElement('button'), { type: 'submit', textContent: w.set });
       form.append(Object.assign(document.createElement('h2'), { textContent: `🔒 ${w.newTitle}` }),
@@ -494,5 +507,13 @@ export function createSettings(display: Display, opts: SettingsOptions): Setting
     });
   }
 
-  return { open, menu, show, page, redraw, corners, guide, newCode };
+  function unlock(title?: string): Promise<boolean> {
+    if (!lock.locked || !lock.tryCode) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const w = { ...CODE_WORDS, ...(lock.codeWords?.() ?? {}) };
+      void opened('unlock', title ?? w.title, () => resolve(true), null).then((now) => now && resolve(true));
+    });
+  }
+
+  return { open, menu, show, page, redraw, corners, guide, newCode, unlock };
 }
