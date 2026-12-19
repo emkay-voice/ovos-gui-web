@@ -99,4 +99,21 @@ describe('the settings shell with no face (mountPages)', () => {
     expect(await settings.unlock()).toBe(true);
     expect(host.hostPage).toBeNull();
   });
+
+  it('a page drawn by the shell hands an address its button opens to the host (onOpen)', async () => {
+    const root = document.createElement('div');
+    const host = mountPages(root);
+    const onOpen = vi.fn(() => true);
+    const client = panel({
+      page: vi.fn(() => Promise.resolve({ page: { id: 'house', blocks: [{ type: 'actions', ref: 'b0', actions: [
+        { ref: 'b0.a0', label: 'x.open', send: 'ovos.x.open', open: 'url', privileged: false }] }] } })) as never,
+      post: () => Promise.resolve({ url: 'https://house.local/emkay/' }),
+    });
+    const settings = createSettings(host, { panel: client, lang: () => 'en', onOpen });
+    await settings.page({ id: 'house', path: '/house', label: 'The house', group: 'g' } as never);
+    await flush();
+    (root.querySelector('.page button:not(.host-x):not(.host-back)') as HTMLButtonElement).click();
+    await flush();
+    expect(onOpen).toHaveBeenCalledWith('https://house.local/emkay/');
+  });
 });

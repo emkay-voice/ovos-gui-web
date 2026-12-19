@@ -256,7 +256,7 @@ export function pinnedOf(client: PanelClient, nav: PanelNav, strings: Record<str
  * A described page, read and drawn: false when the page is not drawn from a controlpanel.json (the host opens it its
  * own way). `onLocked`: a change needed the token.
  */
-export async function openPanelPage(client: PanelClient, id: string, opts: { lang: string; onLocked?: () => void; onTap?: DrawOptions['onTap']; only?: DrawOptions['only']; canChange?: DrawOptions['canChange']; onUnlock?: DrawOptions['onUnlock']; lockedWords?: DrawOptions['lockedWords'] }): Promise<DrawnPage | false> {
+export async function openPanelPage(client: PanelClient, id: string, opts: { lang: string; onLocked?: () => void; onTap?: DrawOptions['onTap']; only?: DrawOptions['only']; canChange?: DrawOptions['canChange']; onUnlock?: DrawOptions['onUnlock']; lockedWords?: DrawOptions['lockedWords']; onOpen?: DrawOptions['onOpen'] }): Promise<DrawnPage | false> {
   let got;
   try {
     got = await client.page(id, opts.lang.split(/[-_]/)[0] || 'en');
@@ -265,7 +265,7 @@ export async function openPanelPage(client: PanelClient, id: string, opts: { lan
   }
   if (!got?.page?.blocks) return false;
   const common = { ...COMMON, ...(await client.strings(opts.lang)) };
-  const drawn = drawPanelPage(client, got, { lang: opts.lang, common, onLocked: opts.onLocked, onTap: opts.onTap, only: opts.only, canChange: opts.canChange, onUnlock: opts.onUnlock, lockedWords: opts.lockedWords });
+  const drawn = drawPanelPage(client, got, { lang: opts.lang, common, onLocked: opts.onLocked, onTap: opts.onTap, only: opts.only, canChange: opts.canChange, onUnlock: opts.onUnlock, lockedWords: opts.lockedWords, onOpen: opts.onOpen });
   const t = (l: unknown) => (typeof l === 'string' ? (got.strings?.[l] ?? common[l] ?? got.page.en?.[l] ?? l) : l && typeof l === 'object' ? String((l as { key: string }).key) : '');
   const heading = got.page.heading ?? got.page.title;
   if (heading) {
