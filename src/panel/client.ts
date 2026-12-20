@@ -70,6 +70,39 @@ export interface PanelGuide {
   intro?: { key: string; label?: string } | null;
 }
 
+/** An install or removal the panel runs (POST /api/plugins/install): its state and the lines pip printed. */
+export interface PanelJob {
+  id: string;
+  action?: string;
+  package?: string;
+  /** 'running', 'done' or 'failed'. */
+  state: string;
+  returncode?: number | null;
+  lines: string[];
+  /** Ask with ?since=next for the lines after these. */
+  next: number;
+  restart_hint?: boolean;
+}
+
+/** What installing a package would change here (POST /api/plugins/check), or why the panel could not say. */
+export interface PanelInstallCheck {
+  checked?: boolean;
+  reason?: string;
+  downgrades?: { name: string; from: string; to: string }[];
+}
+
+/** The panel's installer (its plugins API): the same requests its own Plugins page makes. */
+export interface PanelInstaller {
+  /** Is the package installed where the panel installs? null when the panel can't say. */
+  installed(pkg: string): Promise<boolean | null>;
+  /** What installing it would change (older versions of what is installed); `{checked: false}` when it can't say. */
+  check(pkg: string): Promise<PanelInstallCheck>;
+  /** Start installing it: the job, to follow with job(). Needs the access token. */
+  install(pkg: string): Promise<PanelJob>;
+  /** How a job goes: its lines after `since`. */
+  job(id: string, since: number): Promise<PanelJob>;
+}
+
 export interface PanelClient {
   /** A described page, checked and translated. */
   page(id: string, lang: string): Promise<PanelPage>;
@@ -97,6 +130,8 @@ export interface PanelClient {
   guide?(): Promise<PanelGuide>;
   /** The distribution's name, logo and colours (webui.branding), when the panel says them (/static/branding.json). */
   branding?(): Promise<{ name?: string; logo?: string | null; colors?: Record<string, string>; colors_dark?: Record<string, string> } | null>;
+  /** The panel's installer, for installing a package from somewhere else (a store) without its Plugins page. */
+  installer?: PanelInstaller;
 }
 
 export interface HttpPanelOptions {
@@ -130,6 +165,10 @@ export function httpPanel(base: string, opts: HttpPanelOptions = {}): PanelClien
     }
     return data;
   };
+  const api = (path: string, body?: unknown) =>
+    go(url(`api/${path}`), body === undefined ? { headers: headers(false) } : { method: 'POST', headers: headers(true), body: JSON.stringify(body) }).then(answer);
+  /** pip's names: case and - _ . are the same. */
+  const norm = (n: unknown) => String(n ?? '').toLowerCase().replace(/[-_.]+/g, '-');
   const cp = (id: string, path: string) => url(`api/cp/${encodeURIComponent(id)}${path}`);
   // the menu is asked again after a little while: right after a start the panel may still be setting up (its
   // pinned pages, a distribution's settings, pages of plugins still loading), and ⚙ opened then must not keep
@@ -138,8 +177,23 @@ export function httpPanel(base: string, opts: HttpPanelOptions = {}): PanelClien
   const strCache = new Map<string, Promise<Record<string, string>>>();
   // files fetched with the token (asset), by path: each once
   const assets = new Map<string, Promise<string | null>>();
+  const installer: PanelInstaller = {
+    async installed(pkg) {
+      try {
+        const got = (await api(`plugins/search?q=${encodeURIComponent(pkg)}`)) as { results?: { name?: string; installed?: boolean }[] };
+        const row = (got?.results ?? []).find((r) => norm(r.name) === norm(pkg));
+        return row ? !!row.installed : false;
+      } catch {
+        return null;
+      }
+    },
+    check: (pkg) => (api('plugins/check', { package: pkg }) as Promise<PanelInstallCheck>).catch(() => ({ checked: false })),
+    install: (pkg) => api('plugins/install', { package: pkg }) as Promise<PanelJob>,
+    job: (id, since) => api(`plugins/jobs/${encodeURIComponent(id)}?since=${since}`) as Promise<PanelJob>,
+  };
   return {
     url,
+    installer,
     page: (id, lang) => go(cp(id, `/page?lang=${encodeURIComponent(lang)}`), { headers: headers(false) }).then(answer) as Promise<PanelPage>,
     post: (id, path, body) => go(cp(id, path), { method: 'POST', headers: headers(true), body: JSON.stringify(body ?? {}) }).then(answer),
     get: (id, path) => go(cp(id, path), { headers: headers(false) }).then(answer),

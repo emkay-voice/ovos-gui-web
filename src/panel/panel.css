@@ -146,3 +146,19 @@
 .cp-page .cp-searched { display: flex; flex-direction: column; gap: 10px; }
 .cp-page input.cp-search { width: 100%; }
 .cp-page.cp-code label { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+
+/* installing one package (install.ts): what it is, where it goes, how it went */
+.cp-page.cp-install .card { display: flex; flex-direction: column; gap: 10px; max-width: 40em; }
+.cp-page .cp-install-head { display: flex; gap: 14px; align-items: center; }
+.cp-page .cp-install-head h2 { margin: 0; font-size: 1.3em; }
+.cp-page .cp-install-head .cp-picture { width: 72px; height: 72px; }
+.cp-page .cp-where { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.cp-page .cp-where legend { font-weight: 600; margin-bottom: 6px; }
+.cp-page .cp-where label { display: flex; gap: 10px; align-items: flex-start; }
+.cp-page .cp-where label span { display: flex; flex-direction: column; }
+.cp-page .cp-where input[type='radio'] { width: 24px; height: 24px; accent-color: var(--cp-accent); flex: none; }
+.cp-page .cp-where input:disabled + span { opacity: .55; }
+.cp-page.cp-install progress { width: 100%; accent-color: var(--cp-accent); }
+.cp-page.cp-install pre { white-space: pre-wrap; max-height: 14em; overflow: auto; font-size: .8em; }
+.cp-page .cp-examples { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.cp-page .cp-say p { margin-bottom: 4px; }
