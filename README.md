@@ -309,6 +309,13 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   – instead of going to the host's `openFrame`.
 - **Part of a page**: `only(block, index)` draws only some of a page's blocks – one part of a long page in a simple
   menu, with the whole page in the panel's own menu. `labelKey(block.heading)` reads a block's heading.
+- **Install one package**: `installPackage(display, {info, targets})` is a store's "Get" on one page – the
+  package's name, text, picture and example sentences (`info`, from the host), and one Install button. With more
+  than one `targets` (this device, a house it belongs to: each its own panel client and lock), it asks where; a
+  place where the package doesn't work is greyed out (`unavailable`), one where it is installed says so. The tap
+  runs the panel's own installer (`client.installer`: `/api/plugins/check`, `install`, `jobs`) – older versions
+  asked about first, as on the panel's Plugins page – then shows how far it is, and ends with what to say to it.
+  Nothing installs without that tap.
 - `?panel=demo` shows the menu and two pages (the system plugin's and the jam band's) with a panel made up in the
   page.
 
