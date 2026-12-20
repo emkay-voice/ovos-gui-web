@@ -172,7 +172,7 @@ table { border-collapse: collapse; width: 100%; } th, td { text-align: left; pad
 th { color: var(--muted); font-weight: 600; }
 .frame { padding: 0; } .frame iframe { flex: 1; border: 0; width: 100%; background: #fff; }
 .weather .now { display: flex; align-items: center; gap: 16px; } .weather .now img { width: 96px; height: 96px; }
-.forecast { list-style: none; padding: 0; margin: 0; display: flex; gap: 12px; }
+.forecast { list-style: none; padding: 0; margin: 0; display: flex; gap: 12px; flex-wrap: wrap; }
 .forecast li { background: var(--card); border-radius: 14px; padding: 10px 14px; display: flex; flex-direction: column; }
 .weather .now .icon { font-size: clamp(56px, 14cqmin, 120px); line-height: 1; }
 .chips { list-style: none; padding: 0; margin: 0; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
