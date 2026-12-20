@@ -162,7 +162,15 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     setTimeout(release, 0);
     if (!d) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y, dt = e.timeStamp - d.t;
-    if (Math.abs(dx) > 60 && Math.abs(dy) < 40 && dt < 700) return void (host ? closeHost() : options.onBack?.());
+    if (Math.abs(dx) > 60 && Math.abs(dy) < 40 && dt < 700) {
+      // a skill with several pages turns them with the swipe (the pager, below) – it goes back only from its first
+      // page, swiped back, or its last, swiped on
+      const ns = host ? undefined : state.current;
+      const count = ns?.entry?.count ?? 1;
+      const to = (ns?.entry?.index ?? 0) + (dx < 0 ? 1 : -1);
+      if (count > 1 && to >= 0 && to < count) return;
+      return void (host ? closeHost() : options.onBack?.());
+    }
     if (Math.hypot(dx, dy) > 12 || dt > 500) return;
     if (d.target instanceof Element && d.target.closest(INTERACTIVE)) return;
     if (host) return; // a host's page (settings, a menu) is read and tapped, not talked to
