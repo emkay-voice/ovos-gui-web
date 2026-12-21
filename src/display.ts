@@ -6,7 +6,7 @@ import { SCREEN_DEFAULTS, SCREEN_PREFIX, faceLabel, inBedtime, saveSettings, sav
 import { Attention } from './attention';
 import { FaceController, FaceView } from './face/face';
 import { bundledFace } from './face/packs';
-import { SpeechPage, type SpeechMode } from './speech';
+import { LINGER_MS, SpeechPage, type SpeechMode } from './speech';
 import { Shell } from './shell';
 import { checkPage, pageTemplate } from './pages';
 import { registerSkillPage } from './skills';
@@ -421,7 +421,11 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   // comes in a speech bubble over it, so it is plain that Emkay waits for an answer; what the skill writes stays on
   // its page. Without a page the speech page shows it already; on the page word for word, it is not shown twice.
   let question = '';
+  /** The bubble over the page holds a line said, not a question: it goes a while after the line has been said. */
+  let lineOnly = false;
   let askTimer: ReturnType<typeof setTimeout> | undefined;
+  /** A page that leaves room for the face's bubble (a framed picture, pictures to choose from): all that is said shows in it. */
+  const bubblesOver = () => (page.firstElementChild as HTMLElement | null)?.dataset?.bubbles !== undefined;
   const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const closeAsk = () => {
     question = '';
@@ -538,6 +542,12 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       const scrolled = samePage && hadFirst instanceof HTMLElement ? hadFirst.scrollTop : 0;
       page.replaceChildren(...next);
       if (scrolled && el) el.scrollTop = scrolled;
+      // choices shown as pictures: their question goes in the face's own bubble over them (templates.ts pictures)
+      if (el && el.dataset.ask && !samePage) {
+        question = el.dataset.ask;
+        lineOnly = false;
+        showAsk();
+      }
       if (ns?.template === 'SYSTEM_face') controller.sleeping = Boolean(ns.data.sleeping);
     }
     const content = page.childElementCount > 0;
@@ -669,14 +679,23 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       else if (role === 'listenStart' || role === 'thinkStart' || role === 'stopped') speech.close();
       // a question over the page: shown when its audio starts (or soon, if no audio says so); any other line, an
       // answer heard, or stop takes it away
-      if (spoken) {
+      // the question the bubble already shows (pictures to choose from, then the skill asks it aloud): it stays
+      const same = spoken && askOver.childElementCount > 0 && plain(question) === plain(frame.data.utterance as string);
+      if (same) lineOnly = lineOnly && frame.data.expect_response !== true;
+      else if (spoken) {
         closeAsk();
-        if (frame.data.expect_response === true) {
+        const asks = frame.data.expect_response === true;
+        // a question over any page; over a page that leaves room for it, every line said
+        if (asks || bubblesOver()) {
           question = (frame.data.utterance as string).trim();
+          lineOnly = !asks;
           askTimer = setTimeout(showAsk, 1500);
         }
       } else if (role === 'speakStart' && question && !askOver.childElementCount) showAsk();
-      else if (role === 'thinkStart' || role === 'stopped') closeAsk();
+      else if (role === 'speakEnd' && lineOnly && askOver.childElementCount) {
+        clearTimeout(askTimer);
+        askTimer = setTimeout(closeAsk, LINGER_MS);
+      } else if (role === 'thinkStart' || role === 'stopped') closeAsk();
       if (options.captions !== false && frame.eventName === 'ovos.utterance.speak' && typeof frame.data.utterance === 'string') {
         caption.textContent = frame.data.utterance;
         clearTimeout(captionTimer);

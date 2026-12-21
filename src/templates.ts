@@ -187,14 +187,20 @@ export const TEMPLATES: Record<string, Template> = {
     const fill = text(d, 'fill', ctx) ?? 'PreserveAspectFit';
     const fit = /Crop/.test(fill) ? 'cover' : fill === 'Stretch' ? 'fill' : 'contain';
     const bg = text(d, 'background_color', ctx);
+    // `"frame": true`: the picture in a frame, not the whole page – room left for the face's speech bubble, which
+    // then shows what is said while the page is up (a brick, a product: the picture and the words at once)
+    const framed = d.frame === true;
+    const img = src ? h('img', { src, alt: text(d, 'caption', ctx) ?? '', style: `object-fit:${fit}` }) : h('p', { class: 'muted' }, 'Image unavailable');
     const el = page(
-      'image',
+      framed ? 'image framed' : 'image',
       title(d, ctx),
-      src ? h('img', { src, alt: text(d, 'caption', ctx) ?? '', style: `object-fit:${fit}` }) : h('p', { class: 'muted' }, 'Image unavailable'),
+      framed && src ? h('div', { class: 'frame' }, img) : img,
       text(d, 'caption', ctx) && h('p', { class: 'caption' }, text(d, 'caption', ctx)!),
     );
+    if (framed) el.dataset.bubbles = '';
     // the colour fills the page, as SYSTEM_ImageFrame's does – not a box round the picture (a teacher's board)
-    if (bg && /^(#[0-9a-f]{3,8}|[a-z]+|rgba?\([^;{}]*\))$/i.test(bg.trim())) el.style.background = bg.trim();
+    // framed, the colour is the picture's own, behind it in the frame – the page stays the screen's
+    if (bg && /^(#[0-9a-f]{3,8}|[a-z]+|rgba?\([^;{}]*\))$/i.test(bg.trim())) ((framed && el.querySelector<HTMLElement>('.frame')) || el).style.background = bg.trim();
     // what a picture made of words says (an SVG board), for a question asked over it: not shown twice
     if (src) el.dataset.says = svgWords(src);
     return el;
@@ -331,27 +337,7 @@ export const TEMPLATES: Record<string, Template> = {
       ),
     ),
 
-  SYSTEM_select: (d, ctx) =>
-    page(
-      'select',
-      asked(
-        text(d, 'prompt', ctx, true) ?? '',
-        h(
-          'div',
-          { class: 'answers column' },
-          ...list(d, 'items', ctx)
-            .filter((item) => {
-              const ok = typeof item.label === 'string' && (typeof item.value === 'string' || typeof item.value === 'number');
-              if (!ok) ctx.fault('a select item needs a label and a string or number value');
-              return ok;
-            })
-            .map((item) => {
-              const src = imageSrc(item.image, ctx);
-              return h('button', { onclick: () => ctx.send('select', { value: item.value as string }) }, src && h('img', { src, alt: '' }), String(item.label));
-            }),
-        ),
-      ),
-    ),
+  SYSTEM_select: (d, ctx) => (list(d, 'items', ctx).some((item) => imageSrc(item.image, { send: () => {}, fault: () => {} })) ? pictures(d, ctx) : choices(d, ctx)),
 
   SYSTEM_input: (d, ctx) => {
     const field = h('input', { type: d.secret === true ? 'password' : 'text', id: 'answer', placeholder: text(d, 'placeholder', ctx) ?? '', autocomplete: 'off' }) as HTMLInputElement;
@@ -365,6 +351,54 @@ export const TEMPLATES: Record<string, Template> = {
     return page('input', form);
   },
 };
+
+/** The items of a SYSTEM_select that can be shown: a label and a string or number value. */
+const selectItems = (d: Json, ctx: TemplateContext) =>
+  list(d, 'items', ctx).filter((item) => {
+    const ok = typeof item.label === 'string' && (typeof item.value === 'string' || typeof item.value === 'number');
+    if (!ok) ctx.fault('a select item needs a label and a string or number value');
+    return ok;
+  });
+
+/** SYSTEM_select with pictures: the choices as pictures in frames, the question in the face's own speech bubble. */
+function pictures(d: Json, ctx: TemplateContext): HTMLElement {
+  const el = page(
+    'select pictures',
+    h(
+      'div',
+      { class: 'cards' },
+      ...selectItems(d, ctx).map((item) => {
+        const src = imageSrc(item.image, ctx);
+        return h(
+          'button',
+          { class: 'card', onclick: () => ctx.send('select', { value: item.value as string }) },
+          h('span', { class: 'frame' }, src ? h('img', { src, alt: '' }) : h('span', { class: 'plain' })),
+          h('span', { class: 'label' }, String(item.label)),
+        );
+      }),
+    ),
+  );
+  el.dataset.bubbles = '';
+  el.dataset.ask = text(d, 'prompt', ctx, true) ?? '';
+  return el;
+}
+
+/** SYSTEM_select with words only: the question and its answers as buttons in the face's speech bubble. */
+const choices = (d: Json, ctx: TemplateContext) =>
+    page(
+      'select',
+      asked(
+        text(d, 'prompt', ctx, true) ?? '',
+        h(
+          'div',
+          { class: 'answers column' },
+          ...selectItems(d, ctx).map((item) => {
+            const src = imageSrc(item.image, ctx);
+            return h('button', { onclick: () => ctx.send('select', { value: item.value as string }) }, src && h('img', { src, alt: '' }), String(item.label));
+          }),
+        ),
+      ),
+    );
 
 /** Templates where the face itself is the page: shown full size, not as the badge. */
 export const FACE_TEMPLATES = new Set(['SYSTEM_face']);

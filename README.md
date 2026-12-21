@@ -71,6 +71,14 @@ too, with their answers as buttons.
   a skill's page is on the screen comes in a bubble over the page, so it is plain that an answer is awaited. The
   page stays the skill's own (a teacher's picture, say), and a question the page already says word for word is not
   shown twice. It goes with the answer, stop, another line, another page or a tap.
+- **A picture in a frame.** `SYSTEM_ImageFrame` with `"frame": true` puts the picture in a frame at the top of the
+  page instead of filling it, and while it is up everything said comes in the face's bubble beside it – the picture
+  and the words at once (a brick and its element number, a product). Other GUIs simply show the picture.
+- **Pictures to choose from.** `SYSTEM_select` items with an `image` are shown as framed cards to tap, and the
+  question goes in the face's bubble; items with words only keep their buttons in the bubble.
+
+![A brick in a frame with the face's speech bubble under it; three sets to choose from as pictures, the question in the bubble – on a phone and on a wide screen](https://raw.githubusercontent.com/emkay-voice/ovos-gui-web/main/docs/framed.png)
+
 - **When.** `speech: 'off' | 'long' | 'always'` – off, only long answers (the default) or always (as Emkay has it);
   `setSpeech()` changes it.
 
