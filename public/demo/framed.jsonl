@@ -1,0 +1,11 @@
+{"_note": "a picture in a frame (\"frame\": true) and pictures to choose from: the face's own speech bubble says what is said beside them (Bricks, Build Buddy)"}
+{"type": "welcome", "protocol": "ovos-gui-1", "version": 1, "session_id": "default", "server": "demo"}
+{"type": "template", "skill_id": "ovos-skill-bricks.emkay-voice", "template": "SYSTEM_image", "data": {"image": "https://cdn.rebrickable.com/media/parts/elements/300121.jpg", "title": "Brick 2 x 4", "caption": "Red · element 300121", "frame": true, "background_color": "#ffffff"}}
+{"type": "activated", "skill_id": "ovos-skill-bricks.emkay-voice"}
+{"type": "status", "event_name": "ovos.utterance.speak", "data": {"utterance": "A red 2 by 4 brick. Its element number is 300121."}}
+{"type": "pause", "ms": 2500}
+{"type": "template", "skill_id": "ovos-skill-build-buddy.emkay-voice", "template": "SYSTEM_select", "data": {"prompt": "Which one is it? Say its number.", "items": [{"label": "1. 10266 NASA Apollo 11 Lunar Lander", "value": "0", "image": "https://cdn.rebrickable.com/media/sets/10266-1/22279.jpg"}, {"label": "2. 11942 Lunar Lander", "value": "1", "image": "https://cdn.rebrickable.com/media/sets/11942-1/117900.jpg"}, {"label": "3. 10029 Lunar Lander", "value": "2", "image": "https://cdn.rebrickable.com/media/sets/10029-1/76609.jpg"}]}}
+{"type": "activated", "skill_id": "ovos-skill-build-buddy.emkay-voice"}
+{"type": "status", "event_name": "ovos.utterance.speak", "data": {"utterance": "Which one is it? Say its number.", "expect_response": true}}
+{"type": "pause", "ms": 3000}
+{"type": "idle"}

@@ -57,6 +57,29 @@ describe('templates', () => {
     ]);
   });
 
+  it('puts a picture in a frame when asked, leaving room for the face’s bubble', () => {
+    const { c } = ctx();
+    expect(render('SYSTEM_image', { image: 'https://x/a.png' }, c)!.classList.contains('framed')).toBe(false);
+    const framed = render('SYSTEM_image', { image: 'https://x/a.png', caption: 'Brick', frame: true }, c)!;
+    expect(framed.classList.contains('framed')).toBe(true);
+    expect(framed.querySelector('.frame img')?.getAttribute('src')).toBe('https://x/a.png');
+    expect(framed.dataset.bubbles).toBe('');
+  });
+
+  it('shows choices with pictures as framed cards, the question left for the face’s bubble', () => {
+    const { c, sent } = ctx();
+    const el = render('SYSTEM_select', { prompt: 'Which one?', items: [
+      { label: '1. Brick', value: '0', image: 'https://x/1.png' }, { label: '2. Plate', value: '1', image: 'https://x/2.png' }] }, c)!;
+    expect(el.classList.contains('pictures')).toBe(true);
+    expect(el.dataset.ask).toBe('Which one?');
+    expect(el.querySelector('.bubble')).toBeNull();
+    expect([...el.querySelectorAll('.card .label')].map((l) => l.textContent)).toEqual(['1. Brick', '2. Plate']);
+    (el.querySelectorAll('.card')[1] as HTMLButtonElement).click();
+    expect(sent).toEqual([['select', { value: '1' }]]);
+    // words only: as before, in the bubble
+    expect(render('SYSTEM_select', { prompt: 'Pick', items: [{ label: 'A', value: 'a' }] }, c)!.querySelector('.bubble.ask')).not.toBeNull();
+  });
+
   it('covers the whole gui-1.md 3.4 catalogue but SYSTEM_idle and SYSTEM_face (the face itself)', () => {
     const catalogue = ['loading', 'status', 'error', 'text', 'image', 'animated_image', 'list', 'grid', 'table', 'html', 'url', 'audio_player', 'video_player', 'media_player', 'clock', 'timer', 'weather', 'map'];
     for (const t of catalogue) expect(TEMPLATES[`SYSTEM_${t}`], t).toBeTypeOf('function');
