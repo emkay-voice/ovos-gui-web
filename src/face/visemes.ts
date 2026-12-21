@@ -91,3 +91,33 @@ export function visemeAt(visemes: unknown[], t: number): number | null {
   }
   return null;
 }
+
+/**
+ * Rough visemes for a line, for speech that comes without any (a TTS that sends only its audio, a replay): one code
+ * per letter, about 70 ms each, ending on the rest shape. Every letter counts, so æ, ø and å move the mouth too.
+ */
+export function fakeVisemes(text: string): [string, number][] {
+  const codeOf = (ch: string): string => {
+    if ('aeiæäéèy'.includes(ch)) return '0';
+    if ('ouøåöóü'.includes(ch)) return '2';
+    if ('bpm'.includes(ch)) return '4';
+    if ('fv'.includes(ch)) return '5';
+    if ('w'.includes(ch)) return '1';
+    return '3';
+  };
+  const out: [string, number][] = [];
+  let t = 0;
+  for (const ch of text.toLowerCase()) {
+    if (!/\p{L}/u.test(ch)) {
+      if (ch === ' ' || ch === ',' || ch === '.') {
+        t += ch === ' ' ? 0.03 : 0.2;
+        out.push(['4', +t.toFixed(3)]);
+      }
+      continue;
+    }
+    t += 0.07;
+    out.push([codeOf(ch), +t.toFixed(3)]);
+  }
+  out.push(['4', +(t + 0.1).toFixed(3)]);
+  return out;
+}

@@ -206,3 +206,19 @@ describe('asleep in the dark', () => {
     expect(c.asleep).toBe(false);
   });
 });
+
+describe('speech without visemes', () => {
+  it('moves the mouth by the line said when the voice sends no visemes', () => {
+    vi.useFakeTimers();
+    const face = new FaceController(() => Date.now());
+    const a = new Attention(face, () => {});
+    a.handle('ovos.utterance.speak', { utterance: 'Klokken er tolv' });
+    a.handle('ovos.audio.output.started', {});
+    expect(face.mode).toBe('speaking');
+    expect(face.targetCode()).not.toBeNull();
+    a.handle('ovos.audio.output.visemes', { visemes: [['2', 10]] });
+    expect(face.targetCode()).toBe(2);
+    a.handle('ovos.audio.output.ended', {});
+    vi.useRealTimers();
+  });
+});

@@ -3,6 +3,7 @@
  * one by one. The demo uses it with visage's recordings of ovos-skill-gui1-demo, so the page runs with no OVOS.
  * Recordings carry no audio, so each spoken line gets a made-up audio start, viseme list and end.
  */
+import { fakeVisemes } from '../face/visemes';
 import { Json, PROTOCOL, VERSION } from './frames';
 import type { Transport } from './client';
 
@@ -13,33 +14,6 @@ export interface ReplayOptions {
   stepMs?: number;
   loop?: boolean;
   onSent?: (frame: Json) => void;
-}
-
-/** Rough visemes for a line: one code per letter group, about 70 ms each, ending on the rest shape. */
-export function fakeVisemes(text: string): [string, number][] {
-  const codeOf = (ch: string): string => {
-    if ('aei'.includes(ch)) return '0';
-    if ('ou'.includes(ch)) return '2';
-    if ('bpm'.includes(ch)) return '4';
-    if ('fv'.includes(ch)) return '5';
-    if ('w'.includes(ch)) return '1';
-    return '3';
-  };
-  const out: [string, number][] = [];
-  let t = 0;
-  for (const ch of text.toLowerCase()) {
-    if (!/[a-z]/.test(ch)) {
-      if (ch === ' ' || ch === ',' || ch === '.') {
-        t += ch === ' ' ? 0.03 : 0.2;
-        out.push(['4', +t.toFixed(3)]);
-      }
-      continue;
-    }
-    t += 0.07;
-    out.push([codeOf(ch), +t.toFixed(3)]);
-  }
-  out.push(['4', +(t + 0.1).toFixed(3)]);
-  return out;
 }
 
 export class ReplayTransport implements Transport {

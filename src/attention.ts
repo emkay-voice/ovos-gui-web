@@ -5,6 +5,7 @@
 import type { FaceController } from './face/face';
 import type { Mode } from './face/pack';
 import { statusRole } from './status';
+import { fakeVisemes } from './face/visemes';
 import type { Json } from './gui1/frames';
 
 export const QUIET_AFTER_HANDLED = 4000;
@@ -20,6 +21,8 @@ export class Attention {
   private timer?: ReturnType<typeof setTimeout>;
   /** The steps of an expression made of steps still to come; a new question stops them. */
   private steps: ReturnType<typeof setTimeout>[] = [];
+  /** Lines said whose audio has not started yet: a voice that sends no visemes still moves the mouth by them. */
+  private said: string[] = [];
 
   constructor(
     private readonly face: FaceController,
@@ -34,6 +37,8 @@ export class Attention {
     const role = statusRole(topic);
     const mode = this.face.mode;
     if (role === 'listenStart' || role === 'thinkStart' || role === 'stopped' || role === 'expression') this.stopSteps();
+    if (role === 'listenStart' || role === 'stopped') this.said = [];
+    if (role === 'thinkEnd' && topic.endsWith('speak') && typeof data.utterance === 'string') this.said.push(data.utterance);
     switch (role) {
       case 'expression':
         if (Array.isArray(data.steps)) this.playSteps(data.steps);
@@ -62,9 +67,13 @@ export class Attention {
       case 'failed':
         if (mode === 'listening' || mode === 'thinking') this.settle(QUIET_AFTER_HANDLED);
         break;
-      case 'speakStart':
+      case 'speakStart': {
         this.show('speaking');
+        // the line's own visemes replace these when the voice sends any
+        const line = this.said.shift();
+        if (line) this.face.playVisemes(fakeVisemes(line));
         break;
+      }
       case 'speakEnd':
         this.settle(FADE_AFTER_AUDIO);
         break;
