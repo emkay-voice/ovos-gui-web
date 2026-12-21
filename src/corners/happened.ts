@@ -8,6 +8,7 @@
  * they come, and `happenedPage` lists the last questions when the chip is tapped.
  */
 import { specName } from '../status';
+import { withHostClasses } from './listen';
 import type { Words } from './words';
 
 type Data = Record<string, unknown>;
@@ -33,6 +34,12 @@ export interface Summary {
 }
 
 const FALLBACK = 'ovos.skills.fallback.';
+
+/** What was heard in an utterance message ("" when it says no words). */
+const textOf = (m: BusMsg): string => {
+  const u = m.data?.utterances;
+  return Array.isArray(u) ? String(u[0] ?? '') : '';
+};
 
 /** A skill's id as a name: "ovos-skill-weather.openvoiceos" → "Weather". */
 export function skillName(id: unknown): string {
@@ -60,7 +67,8 @@ function kindOf(pipeline: unknown): Answerer['kind'] {
 export function summarize(list: Event[]): Summary {
   const ev = list.map((e) => ({ t: e.t, msg: { ...e.msg, type: specName(e.msg.type) } }));
   const msgs = ev.map((e) => e.msg);
-  const heard = ev.find((e) => e.msg.type === 'ovos.utterance.handle');
+  const handles = ev.filter((e) => e.msg.type === 'ovos.utterance.handle');
+  const heard = handles.find((e) => textOf(e.msg)) ?? handles[0];
   const said = ev.find((e) => e.msg.type === 'ovos.utterance.speak');
   const has = (re: RegExp) => msgs.some((m) => re.test(m.type));
   const error = has(/^ovos\.intent\.handler\.error$/);
@@ -80,9 +88,8 @@ export function summarize(list: Event[]): Summary {
     : speaker ? { kind: 'skill', skill: speaker } : null;
   // "I don't know what that means" (the fallback-unknown skill) is said, but nobody understood it
   const unknown = by?.kind === 'fallback' && /fallback[-_.]unknown/.test(by.skill || '');
-  const utterances = heard?.msg.data?.utterances;
   return {
-    text: Array.isArray(utterances) ? String(utterances[0] ?? '') : '',
+    text: heard ? textOf(heard.msg) : '',
     outcome: unknown ? 'unmatched' : outcome,
     by,
     seconds: heard && said ? Math.max(0, (said.t - heard.t) / 1000) : null,
@@ -130,7 +137,8 @@ export function createHappenedChip(o: HappenedOptions): HappenedChip {
 
   function render(open = false): void {
     chip.innerHTML = `${ICON}<span class="happened-mark"></span><span class="happened-label"></span>`;
-    chip.className = `${base}${open ? ' open' : ''}${last ? ` ${last.outcome}` : ''}`;
+    chip.className = withHostClasses(chip, base, ['open', 'answered', 'unmatched', 'error'],
+      `${base}${open ? ' open' : ''}${last ? ` ${last.outcome}` : ''}`);
     if (last) {
       chip.querySelector('.happened-mark')!.textContent = MARK[last.outcome] || '';
       chip.querySelector('.happened-label')!.textContent = last.text ? `“${last.text}”` : t(`happened.${last.outcome}`);
@@ -184,7 +192,10 @@ export class Questions {
     const name = specName(type);
     if (!READS.test(name)) return;
     let cur = this.list[this.list.length - 1];
-    if (name === 'ovos.utterance.handle') {
+    // the words of a question already going (a voice that says them after it started thinking): the same question
+    const words = name === 'ovos.utterance.handle' && textOf({ type: name, data });
+    const wordless = cur && !cur.done && t - cur.t < GAP_MS && !cur.events.some((e) => e.msg.type === 'ovos.utterance.handle' && textOf(e.msg));
+    if (name === 'ovos.utterance.handle' && !(words && wordless)) {
       cur = { t, events: [], done: false };
       this.list.push(cur);
       if (this.list.length > this.max) this.list.splice(0, this.list.length - this.max);

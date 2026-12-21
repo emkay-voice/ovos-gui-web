@@ -289,10 +289,10 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   (`ovos.screen.settings.get` / `.set`) and keeps the settings in
   the browser on the device, or a host keeps them (`DisplayOptions.screen`). Without a host's, the screen also does
   the night itself: the face sleeps between the two times once nothing has happened for ten minutes.
-- **Corners as data** (`settings.corners([...])`): which button sits in which of the shell's places and what it
-  opens – `"settings"` (⚙), `"menu"` (the whole menu), `"page:<id>"` or `"pages:<id>,<id>"` – as JSON a host or a
-  distribution can keep in its configuration, e.g. `{"slot": "top-right", "open": "settings", "icon": "⚙"}`. A host
-  may place its own element instead (a chip that draws how things stand) or give its own `open`.
+- **Corners as data** (`settings.corners(spec)`): the corners' spec (see [Corners](#corners)) –
+  `"activity,listen,settings"` or a list of `{name, slot, icon, label}` – places the live chips and the buttons to ⚙,
+  the menu and panel pages together. The older form, `{"slot": "top-right", "open": "settings", "icon": "⚙"}`, still
+  places a button, or a host's own element (`el`) with its own `open`.
 - **A host's settings**: `drawPinnedMenu(client, {lang, title, max, all, look, onOpen})` draws only the pinned pages
   (`webui.pages.pinned`, in the panel's order, at most `max`) as one grid, and last a tile for the whole menu. `look`
   gives a tile the host's own name, picture and a line on how it is now, or leaves it out.
@@ -327,29 +327,36 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
 - `?panel=demo` shows the menu and two pages (the system plugin's and the jam band's) with a panel made up in the
   page.
 
-## Corner chips
+## Corners
 
-Two live chips for the shell's corners, fed from the bus the screen already hears, with their words in 14
-languages (#13). The standalone page shows them with `?corners=listen,activity`; a host mounts them with
-`mountCorners(display, 'listen,activity', {lang})`.
+The screen's corners are data: a short spec of what goes where, as a distribution says it in its configuration
+or the standalone page takes it from its address (#13).
 
-- **listen** (top right): where it hears, speaks and thinks – eyes in a phone (this device), a house (your home: a
-  house over HiveMind, Home Assistant, your own server), a cloud in amber (elsewhere). Faint at rest; while it
-  listens or speaks it opens with where that goes. Local only (ovos-PHAL-plugin-netpolicy: `ovos.local_only.*`) is
-  a green shield. A tap shows the three lines and the wake word's.
-- **activity** (top left): "What happened?" – after a question, for a few seconds, what was heard and a mark for how
-  it went (✓ answered, ? not understood, ✗ something went wrong). A tap lists the last questions: who answered and
-  what was said.
+```
+?corners=activity,listen                          two live chips
+activity,listen,settings                          … and ⚙, where a control panel is reached
+[{"name": "activity"}, {"name": "page:privacy", "slot": "top-right", "icon": "/logo.svg", "label": "Privacy"}]
+```
 
-They work wherever the speech is done. On a Mark II that thinks with a house, the device's own listener says what
-it heard and ovos-audio when it speaks, and the house's answers come down on the device's bus (HiveMind) – the
-chips read the same messages either way. Where things go comes from the address (`hear`, `voice`, `think`), or from
-a service on the bus: `ovos.gui-web.where` `{hear, voice, think}` with the same words.
+| Name | What it is |
+|---|---|
+| `listen` | Where it hears, speaks and thinks (top right): eyes in a phone (this device), a house (your home: a house over HiveMind, Home Assistant, your own server), a cloud in amber (elsewhere). Faint at rest; while it listens or speaks it opens with where that goes. Local only (ovos-PHAL-plugin-netpolicy: `ovos.local_only.*`) is a green shield. A tap shows the three lines. |
+| `activity` | "What happened?" (top left): after a question, what was heard and a mark for how it went (✓, ?, ✗). A tap lists the last questions: who answered and what was said. |
+| `settings`, `menu`, `page:<id>`, `pages:<a>+<b>` | Buttons to ⚙, the control panel's menu or its pages – with the settings shell (`createSettings(…).corners(spec)`), which reaches a panel. The standalone page has none, so there they are left out. |
+| your own | `registerCorner('name', (ctx) => ({el, slot}))`; `ctx` has the words, the bus (`onBus`, `sendBus`) and `openPage`. |
 
-Other chips: `registerCorner('name', (ctx) => ({el, slot}))` makes `?corners=name` place it; `ctx` has the
-words, the bus (`onBus`, `sendBus`) and `openPage` for a page of its own. A host with its own look and words uses
-the parts – `createListenChip`, `createHappenedChip`, `summarize`, `Questions` – with its own element, classes
-(`base`) and `t`, as Emkay does.
+Each takes a place of its own (`activity@bottom-left`, or `slot` in a list), and a button its own picture and name
+(`icon`, `label`). The chips' words come in 14 languages (`&lang=`).
+
+The chips read the bus topics the face follows, so they work wherever the speech is done: on this device, in a
+house over HiveMind (the device's listener and voice, and the house's answers on the device's bus), or Home
+Assistant's voice turned into those topics (Emkay Assist). Words heard after a question started thinking count as
+that question's. Where things go comes from the address (`hear`, `voice`, `think`: `device`, `house`, `ha`,
+`public`, `own:<host>`, `server:<host>`; default where the bus is), or from a service on the bus:
+`ovos.gui-web.where` `{hear, voice, think}`.
+
+A host with its own look and words uses the parts – `createListenChip`, `createHappenedChip`, `summarize`,
+`Questions` – with its own element, classes (`base`; classes it adds itself stay) and `t`, as Emkay does.
 
 ## Run it
 
@@ -369,7 +376,7 @@ Settings come from the address:
 | `&face=emkay` | A bundled face (`visage`, `emkay`, `mark1`, `robot` …) or the address of a face pack. |
 | `&session=default` | The GUI-1 session this display shows. |
 | `&captions=0` | Hide the spoken-line captions. |
-| `&corners=listen,activity` | The corner chips (below). A place of its own: `activity@bottom-left`. |
+| `&corners=listen,activity` | The corners (below). A place of its own: `activity@bottom-left`. |
 | `&hear=house&voice=house&think=house` | Where the chips say things go: `device`, `house`, `ha`, `public`, `own:<host>`, `server:<host>`. Default: where the bus is. |
 | `&lang=da-DK` | The chips' language. Default: the browser's. |
 

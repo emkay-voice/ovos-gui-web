@@ -1,21 +1,28 @@
 /**
- * Corner chips for every screen (ovos-gui-web#13): live chips in the shell's places, fed from the bus the screen
- * already hears. Two come with the screen –
+ * The screen's corners (ovos-gui-web#13): live chips and buttons in the shell's places. What goes where is data – a
+ * short spec a distribution gives in its configuration, or the standalone app takes from its address:
  *
- *   listen     where it hears, speaks and thinks (top right)
- *   activity   "What happened?": the last question and how it went (top left)
+ *   ?corners=activity,listen,settings
+ *   ?corners=activity@bottom-left,listen        something in another place
+ *   &hear=house&voice=house&think=house         where things go, when the screen can't see it on the bus
  *
- * – and a host or a pack adds its own with `registerCorner`, so a screen can show other chips that open other pages.
- * Which ones, and where, is a short spec, as the standalone app takes it from its address:
+ * or the same as a list, with a picture and a name of the distribution's own:
  *
- *   ?corners=listen,activity
- *   ?corners=activity@bottom-left,listen      a chip in another place
- *   &hear=house&voice=house&think=house       where things go, when the screen can't see it on the bus
+ *   [{"name": "activity"}, {"name": "page:my-privacy", "slot": "top-right", "icon": "/logo.svg", "label": "Privacy"}]
  *
- * A tap opens the chip's page on the screen (× closes it). The chips work wherever the speech is done – on this
- * device, or in a house over HiveMind: the listener's and the voice's messages, and what was heard and said, all
- * come on this device's bus. A service can also say where things go on the bus: `ovos.gui-web.where`
- * {hear, voice, think} with the words partOf reads.
+ * The names:
+ *
+ *   listen       where it hears, speaks and thinks (top right)
+ *   activity     "What happened?": the last question and how it went (top left)
+ *   settings     ⚙ – the pinned pages and All settings        ┐ with the settings shell (createSettings): a host
+ *   menu         the control panel's whole menu                │ that reaches a control panel. The standalone app
+ *   page:<id>    one of the panel's pages                      │ has none, so there these are left out.
+ *   pages:<a>+<b>  panel pages one under the other            ┘
+ *   <name>       a host's or a pack's own chip (registerCorner)
+ *
+ * A chip's tap opens its own page on the screen (× closes it). The chips work wherever the speech is done – on this
+ * device, in a house over HiveMind, or Home Assistant's voice – as long as what happens comes as the bus topics the
+ * face follows. A service can also say where things go: `ovos.gui-web.where` {hear, voice, think}, the words partOf reads.
  */
 import './corners.css';
 import type { Display } from '../display';
@@ -26,14 +33,20 @@ import { createHappenedChip, happenedPage, Questions } from './happened';
 import { createListenChip, partOf, wherePage, type Kind, type Part } from './listen';
 import { chipWords, type Words } from './words';
 
+/**
+ * Where corners go: a display, or any page host with the shell's places. Without the bus (a page host of panel pages
+ * only) the buttons work and the chips stay at rest.
+ */
+export type CornerHost = Pick<Display, 'shell' | 'showPage'> & Partial<Pick<Display, 'onBus' | 'sendBus'>>;
+
 export interface CornerContext {
-  display: Display;
+  display: CornerHost;
   /** The chips' words (the host's own, or chipWords for `lang`). */
   t: Words;
   lang: string;
   /** Hears what the screen hears on the bus. */
   onBus: Display['onBus'];
-  /** Says something on the bus. */
+  /** Says something on the bus; false when it can't. */
   sendBus: Display['sendBus'];
   /** Opens a page of the chip's own on the screen, titled, with × to close it. */
   openPage: (id: string, title: string, el: HTMLElement) => void;
@@ -61,43 +74,86 @@ export function registerCorner(name: string, make: CornerMaker): void {
 /** The chips there are names for. */
 export const cornerNames = (): string[] => [...MAKERS.keys()];
 
-/** "listen,activity@bottom-left" → [{name: "listen"}, {name: "activity", slot: "bottom-left"}]. */
-export function parseCorners(spec: string | null | undefined): { name: string; slot?: Slot }[] {
+/** One thing in a corner, as a spec says it. */
+export interface CornerItem {
+  name: string;
+  slot?: Slot;
+  /** For a button (settings, menu, a page): an image (http(s), data: or same-origin) or a short glyph. */
+  icon?: string;
+  label?: string;
+}
+
+/**
+ * A spec as a list: "listen,activity@bottom-left" → [{name: "listen"}, {name: "activity", slot: "bottom-left"}];
+ * a list (from JSON) is checked and kept – an unknown place is dropped, the thing stays.
+ */
+export function parseCorners(spec: string | CornerItem[] | null | undefined): CornerItem[] {
+  const slotOf = (at: unknown) => SLOTS.find((x) => x === String(at ?? '').trim());
+  if (Array.isArray(spec)) {
+    return spec
+      .filter((c) => c && typeof c.name === 'string' && c.name.trim())
+      .map((c) => {
+        const item: CornerItem = { name: c.name.trim() };
+        const slot = slotOf(c.slot);
+        if (slot) item.slot = slot;
+        if (typeof c.icon === 'string') item.icon = c.icon;
+        if (typeof c.label === 'string') item.label = c.label;
+        return item;
+      });
+  }
   return String(spec ?? '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)
     .map((s) => {
       const [name, at] = s.split('@');
-      const slot = SLOTS.find((x) => x === at?.trim());
+      const slot = slotOf(at);
       return slot ? { name: name.trim(), slot } : { name: name.trim() };
     });
 }
+
+/** Buttons the settings shell opens, by name: a glyph and where they go when the spec doesn't say. */
+const BUTTONS: Record<string, { icon: string; slot: Slot }> = {
+  settings: { icon: '⚙', slot: 'top-right' },
+  menu: { icon: '☰', slot: 'top-right' },
+  page: { icon: '▤', slot: 'top-right' },
+};
 
 export interface MountCornersOptions {
   lang?: string;
   /** The host's own words instead of the chips' (the same keys). */
   t?: Words;
   options?: Record<string, string>;
+  /**
+   * What settings, menu, page:<id> and pages:<a>+<b> open (the settings shell gives it: Settings.corners); null for a
+   * name it doesn't know. Without it those are left out.
+   */
+  open?: (name: string, title: string) => (() => void) | null;
 }
 
-/** Places the chips a spec names; returns a function that takes them away again. Unknown names are left out. */
-export function mountCorners(display: Display, spec: string, o: MountCornersOptions = {}): () => void {
+/** Places what a spec names; returns a function that takes it away again. Unknown names are left out. */
+export function mountCorners(display: CornerHost, spec: string | CornerItem[], o: MountCornersOptions = {}): () => void {
   const lang = o.lang ?? navigator.language;
   const ctx: CornerContext = {
     display,
     t: o.t ?? chipWords(lang),
     lang,
-    onBus: (fn) => display.onBus(fn),
-    sendBus: (type, data) => display.sendBus(type, data),
+    onBus: (fn) => display.onBus?.(fn) ?? (() => {}),
+    sendBus: (type, data) => display.sendBus?.(type, data) ?? false,
     openPage: (id, title, el) => void display.showPage(el, { id, title, closeLabel: (o.t ?? chipWords(lang))('chip.close') }),
     options: o.options ?? {},
   };
   const removers: (() => void)[] = [];
-  for (const { name, slot } of parseCorners(spec)) {
+  for (const { name, slot, icon, label } of parseCorners(spec)) {
     const make = MAKERS.get(name);
     if (!make) {
-      console.warn(`[gui-web] no corner chip called ${name} (there are: ${cornerNames().join(', ')})`);
+      const button = BUTTONS[name.replace(/^pages?:.*/, 'page')];
+      const go = button && o.open?.(name, label ?? '');
+      if (go) {
+        removers.push(display.shell.icon(slot ?? button.slot, { label: label ?? name, icon: icon ?? button.icon, onClick: go }).remove);
+      } else if (!button) {
+        console.warn(`[gui-web] nothing in a corner is called ${name} (there are: ${cornerNames().join(', ')}, and with a control panel settings, menu, page:<id>)`);
+      }
       continue;
     }
     const c = make(ctx);

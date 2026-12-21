@@ -16,6 +16,7 @@ import { labelKey, type DrawOptions, type DrawnPage } from './draw';
 import { drawPanelMenu, drawPinnedMenu, openPanelPage, type TileLook } from './menu';
 import type { PageHost } from './pagehost';
 import type { Slot } from '../shell';
+import { mountCorners, type CornerItem } from '../corners';
 
 /**
  * A button in one of the screen's corners (the shell's places) and what it opens – as data, so a host or a
@@ -170,8 +171,12 @@ export interface Settings {
   unlock(title?: string): Promise<boolean>;
   /** Ask the pages on the screen again. */
   redraw(): void;
-  /** Places the corners' buttons; returns a function that takes them away again. */
-  corners(spec: CornerSpec[]): () => void;
+  /**
+   * Places the corners' buttons; returns a function that takes them away again. A spec in the corners' words – a
+   * string ("activity,listen,settings") or a list of {name, slot, icon, label} – places the chips and the buttons
+   * together (corners/), as a distribution says it in its configuration.
+   */
+  corners(spec: CornerSpec[] | string | CornerItem[]): () => void;
 }
 
 /** The browser's offer to install, kept from when it came (it comes once, early). */
@@ -412,7 +417,7 @@ export function createSettings(display: PageHost, opts: SettingsOptions): Settin
     if (open === 'menu') return () => void menu();
     const m = /^pages?:(.+)$/.exec(open);
     if (m) {
-      const ids = m[1].split(',').map((x) => x.trim()).filter(Boolean);
+      const ids = m[1].split(/[,+]/).map((x) => x.trim()).filter(Boolean);
       return () => void show(`corner:${ids.join(',')}`, title, ids.map((id) => ({ id })));
     }
     console.warn('[gui-web] a corner opens', open, '– not something the shell knows');
@@ -420,7 +425,11 @@ export function createSettings(display: PageHost, opts: SettingsOptions): Settin
   }
   const open_ = open;
 
-  function corners(spec: CornerSpec[]): () => void {
+  function corners(spec: CornerSpec[] | string | CornerItem[]): () => void {
+    // the corners' words: chips and buttons together, the buttons opened here
+    if (typeof spec === 'string' || spec.every((c) => 'name' in c)) {
+      return mountCorners(display, spec as string | CornerItem[], { lang: opts.lang(), open: (name, title) => opener(name, title || name) });
+    }
     const removers: (() => void)[] = [];
     for (const c of spec) {
       const go = opener(c.open, c.label ?? '');

@@ -184,6 +184,67 @@ describe('corners as a spec', () => {
   });
 });
 
+describe('corners as data', () => {
+  it('places chips and the settings shell’s buttons from one spec, the buttons only where something opens them', () => {
+    const opened: string[] = [];
+    const { root, display } = fakeDisplay();
+    mountCorners(display, 'activity,settings,page:privacy@top-left,pages:voice+device', {
+      lang: 'en',
+      open: (name) => () => void opened.push(name),
+    });
+    expect(root.querySelector('.slot-top-left .gui-chip.happened')).not.toBeNull();
+    const icons = [...root.querySelectorAll('.shell-icon')] as HTMLButtonElement[];
+    // in the document, the top-left place comes first
+    expect(icons.map((i) => [i.parentElement!.dataset.slot, i.textContent])).toEqual([
+      ['top-left', '▤'], ['top-right', '⚙'], ['top-right', '▤'],
+    ]);
+    icons.forEach((i) => i.click());
+    expect(opened).toEqual(['page:privacy', 'settings', 'pages:voice+device']);
+    // the standalone app has no control panel: only the chips
+    const bare = fakeDisplay();
+    mountCorners(bare.display, 'activity,settings');
+    expect(bare.root.querySelectorAll('.shell-icon')).toHaveLength(0);
+    expect(bare.root.querySelectorAll('.gui-chip')).toHaveLength(1);
+  });
+
+  it('takes a distribution’s list, with its own picture and name', () => {
+    expect(parseCorners([{ name: 'menu', slot: 'bottom-right', icon: '/logo.svg', label: 'Panel' }, { name: 'listen', slot: 'nowhere' as never }, { name: '' }])).toEqual([
+      { name: 'menu', slot: 'bottom-right', icon: '/logo.svg', label: 'Panel' }, { name: 'listen' },
+    ]);
+    const { root, display } = fakeDisplay();
+    mountCorners(display, [{ name: 'menu', icon: '/logo.svg', label: 'Panel' }], { open: () => () => {} });
+    const icon = root.querySelector('.slot-top-right .shell-icon')!;
+    expect(icon.getAttribute('aria-label')).toBe('Panel');
+    expect(icon.querySelector('img')!.getAttribute('src')).toBe('/logo.svg');
+  });
+
+  it('keeps the classes a host put on a chip when it draws it again', () => {
+    const el = document.createElement('button');
+    el.classList.add('in-shell');
+    const chip = createListenChip({ el, base: 'corner privacy-chip', t: chipWords('en') });
+    chip.start();
+    chip.active('hear', true);
+    expect(el.className).toBe('corner privacy-chip device open in-shell');
+    const h = createHappenedChip({ el: Object.assign(document.createElement('button'), { className: 'in-shell' }), base: 'corner happened', t: chipWords('en') });
+    h.start();
+    h.show({ text: 'x', outcome: 'error' });
+    expect(h.el.className).toBe('corner happened open error in-shell');
+  });
+});
+
+describe('Home Assistant’s voice (Emkay Assist)', () => {
+  it('takes the words heard after the question started as that question’s', () => {
+    const done: string[] = [];
+    const q = new Questions((s) => done.push(`${s.text}:${s.outcome}`));
+    q.push('ovos.utterance.handle', {});                                  // LVA: thinking
+    q.push('ovos.utterance.handle', { utterances: ['turn on the lamp'] }); // LVA: stt_text
+    q.push('ovos.utterance.speak', { utterance: 'Turned on the lamp' });   // LVA: tts_text
+    q.push('ovos.utterance.handle', {});                                  // the next question
+    expect(q.list).toHaveLength(2);
+    expect(done).toEqual(['turn on the lamp:answered']);
+  });
+});
+
 describe('the legacy bridge', () => {
   it('passes on what the chips read, and lets them ask how local only stands', async () => {
     const gui = new FakeChannel(), core = new FakeChannel();
