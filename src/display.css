@@ -283,3 +283,14 @@ li.tap:active { transform: scale(.97); }
 .gui1-display.pages-only .page { height: auto; overflow: visible; max-width: 960px; margin: 0 auto; font-size: clamp(16px, 2.2vw, 20px); }
 .gui1-display.pages-only .pages-logo { height: 1.1em; width: auto; vertical-align: -0.15em; margin-right: .4em; }
 .gui1-display.pages-only .pages-loading { padding: 32px; color: var(--muted); text-align: center; }
+/* a list of meters (ovos-page/1 list style "gauges"): a half ring each, wrapping */
+.p-gauges { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.p-gauges li { background: var(--card); border-radius: 16px; padding: 10px 12px; min-width: 8.5em; flex: 0 1 10em; }
+.gauge { display: flex; flex-direction: column; align-items: center; position: relative; text-align: center; }
+.gauge svg { width: 100%; max-width: 9em; }
+.gauge path { fill: none; stroke-width: 9; stroke-linecap: round; }
+.gauge .track { stroke: var(--line); }
+.gauge .fill { stroke: var(--accent, #22a7f0); }
+.gauge strong { margin-top: -1.9em; font-size: 1.25em; }
+.gauge .label { margin-top: .3em; }
+.gauge .muted { color: var(--muted); font-size: .85em; }

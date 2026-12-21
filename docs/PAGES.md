@@ -51,7 +51,7 @@ That needs nothing on disk – handy for a quick screen from a script or Emkay B
 | `big` | `text` | a big number or word – a time, a temperature |
 | `image` | `src`, `alt`, `fit: "contain" \| "cover"` | http(s) or `data:image/` only, as GUI-1 asks |
 | `chips` | `items: [{value, label}]` | small cards in a row |
-| `list` | `each`, `item: {label, title, subtitle, image, on, event, data}`, `style: "tiles" \| "grid"` | one entry per element; tiles sit in a row, a grid wraps three to a row. An item with `event` is tapped like a button (sends `event` with its `data`, bound); `on` lights it – an instrument that plays, a chosen answer |
+| `list` | `each`, `item: {label, title, subtitle, image, on, event, data}`, `style: "tiles" \| "grid" \| "gauges"` | one entry per element; tiles sit in a row (wrapping), a grid wraps three to a row, gauges are meters – a half ring filled from `min` to `max` by `value`, with `title` (the reading) in it, `label` and `subtitle` under it. An item with `event` is tapped like a button (sends `event` with its `data`, bound); `on` lights it – an instrument that plays, a chosen answer |
 | `row`, `column` | `children` | layout |
 | `buttons` | `children` | a row of buttons |
 | `button` | `label`, `event`, `data` | sends `event` with `data` (bound) back to the skill, as a QML page's `triggerGuiEvent` does |

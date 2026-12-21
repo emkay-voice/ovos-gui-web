@@ -63,6 +63,32 @@ type Block = (n: PageNode, scope: Scope, ctx: TemplateContext) => Node | null;
 
 const children = (n: PageNode, scope: Scope, ctx: TemplateContext) => (Array.isArray(n.children) ? (n.children as PageNode[]).map((c) => node(c, scope, ctx)) : []);
 
+
+/** A meter: a half ring filled from `min` to `max` by `value`, the reading (`title`) in it, the name (`label`)
+ * and a line under it (`subtitle`). For a list with style "gauges": a temperature, a car's charge. */
+function gauge(item: Json, scope: Json[]): Node {
+  const num = (v: unknown, d: number) => { const x = Number(bind(v as never, scope)); return Number.isFinite(x) ? x : d; };
+  const min = num(item.min, 0), max = num(item.max, 100);
+  const v = Math.min(max, Math.max(min, num(item.value, min)));
+  const part = max > min ? (v - min) / (max - min) : 0;
+  const r = 40, len = Math.PI * r;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 56');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const [cls, dash] of [['track', len], ['fill', len * part]] as const) {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', `M 10 50 A ${r} ${r} 0 0 1 90 50`);
+    path.setAttribute('class', cls);
+    path.setAttribute('stroke-dasharray', `${dash} ${len}`);
+    svg.append(path);
+  }
+  return h('div', { class: 'gauge' }, svg,
+    h('strong', {}, str(item.title, scope)),
+    item.label !== undefined && h('span', { class: 'label' }, str(item.label, scope)),
+    item.subtitle !== undefined && h('span', { class: 'muted' }, str(item.subtitle, scope)));
+}
+
 const BLOCKS: Record<string, Block> = {
   heading: (n, s) => h('h1', {}, str(n.text, s)),
   text: (n, s) => h('p', { class: `body${n.muted ? ' muted' : ''}${n.size === 'large' ? ' large' : ''}` }, str(n.text, s)),
@@ -84,7 +110,7 @@ const BLOCKS: Record<string, Block> = {
     const each = bind(n.each, s);
     const items = Array.isArray(each) ? each : [];
     const item = (n.item ?? {}) as Json;
-    const cls = n.style === 'tiles' ? 'forecast' : n.style === 'grid' ? 'p-grid' : 'p-list';
+    const cls = n.style === 'tiles' ? 'forecast' : n.style === 'grid' ? 'p-grid' : n.style === 'gauges' ? 'p-gauges' : 'p-list';
     return h(
       'ul',
       { class: cls },
@@ -105,6 +131,7 @@ const BLOCKS: Record<string, Block> = {
             } });
           if (item.on !== undefined) attrs['aria-pressed'] = String(on);
         }
+        if (n.style === 'gauges') return h('li', attrs, gauge(item, scope));
         return h(
           'li',
           attrs,

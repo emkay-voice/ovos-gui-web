@@ -50,6 +50,20 @@ describe('pages as data (ovos-page/1)', () => {
     expect(sent).toEqual([['toggle', { part: 'bass' }]]);
   });
 
+  it('draws meters: a half ring filled by the value, the reading in it (style gauges)', () => {
+    const page = { format: 'ovos-page/1', children: [{ type: 'list', style: 'gauges', each: '{{meters}}',
+      item: { value: '{{.value}}', min: '{{.min}}', max: '{{.max}}', title: '{{.text}}', label: '{{.name}}', subtitle: '{{.sub}}' } }] };
+    const el = renderPage(checkPage(page), { meters: [
+      { value: 78, min: 0, max: 100, text: '78 %', name: 'Renault 5', sub: 'lader · 214 km' },
+      { value: 40, min: 10, max: 30, text: '40°', name: 'Too hot' }] }, ctx);
+    expect(el.querySelector('ul')!.className).toBe('p-gauges');
+    const fills = [...el.querySelectorAll('path.fill')].map((p) => Number(p.getAttribute('stroke-dasharray')!.split(' ')[0]));
+    expect(fills[0]).toBeCloseTo(Math.PI * 40 * 0.78, 3);
+    expect(fills[1]).toBeCloseTo(Math.PI * 40, 3);                  // kept inside its max
+    expect(el.querySelector('.gauge strong')!.textContent).toBe('78 %');
+    expect(el.querySelector('.gauge .muted')!.textContent).toBe('lader · 214 km');
+  });
+
   it('comes in the data as SYSTEM_page, and refuses what is not a page', () => {
     faults = [];
     const el = render('SYSTEM_page', { page: forecast, location: 'Here', temp: 1, days: [] }, ctx, 'a.skill')!;
