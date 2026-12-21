@@ -2,6 +2,8 @@
 # (emkay.ai/technical-manual), format: github.com/emkay-voice/design/blob/main/guide/bus.md
 
 emits:
+  ovos.local_only.status:
+    when: 'the listening chip starts: asks whether local only is on (ovos-PHAL-plugin-netpolicy)'
   ovos.alerts.cancel_alarm:
     when: 'a button on the screen: cancel the alarm (ovos-skill-alerts'' page)'
   ovos.alerts.cancel_timer:
@@ -15,6 +17,16 @@ emits:
   volume.set:
     when: the volume slider on the screen
 listens:
+  ovos.gui-web.where:
+    does: 'the listening chip: where it hears, speaks and thinks now ({hear, voice, think}: device, house, ha, own:<host>, server:<host>)'
+  ovos.local_only.changed:
+    does: 'the listening chip: local only on or off (a green shield)'
+  ovos.local_only.status.response:
+    does: 'the listening chip: whether local only is on'
+  ovos.intent.matched:
+    does: 'What happened?: who answered a question'
+  question:action:
+    does: 'What happened?: a common query answered it'
   mycroft.events.triggered:
     does: 'draws the screen: an event for a page (legacy GUI protocol)'
   mycroft.gui.list.insert:

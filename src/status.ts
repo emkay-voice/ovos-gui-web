@@ -69,3 +69,6 @@ const LEGACY: Record<string, string> = {
 };
 
 export const statusRole = (topic: string): Role | undefined => SPEC[LEGACY[topic] ?? topic];
+
+/** A bus topic by its spec name: a legacy name ("speak", "recognizer_loop:utterance") becomes the ovos.* one. */
+export const specName = (topic: string): string => LEGACY[topic] ?? topic;

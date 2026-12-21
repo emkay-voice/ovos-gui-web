@@ -1,0 +1,42 @@
+/* The corner chips (corners/, #13), in the shell's places: faint at rest, opening up with a short word when
+   something happens. Every rule is on the chips' own .gui- classes. The look of Emkay's corners; a host with its own look gives its own classes (`base`). */
+.gui-chip { position: relative; height: 44px; min-width: 44px; box-sizing: border-box; padding: 0 9px; border-radius: 22px;
+  border: 1px solid transparent; background: #ffffff1f; color: #ddd; opacity: .55;
+  display: flex; align-items: center; gap: 8px; font: 13px/1 inherit; cursor: pointer;
+  transition: opacity .25s, background .25s; }
+.gui-chip[hidden] { display: none; }
+.gui-chip svg { width: 26px; height: 26px; flex: none; }
+.gui-chip.open { opacity: 1; background: #000c; }
+.gui-chip .happened-mark, .gui-chip .happened-label, .gui-chip .listen-label { display: none; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+.gui-chip .happened-mark { font-weight: 700; }
+.gui-chip .happened-label { max-width: 46vw; }
+.gui-chip .listen-label { max-width: 52vw; }
+.gui-chip.open .happened-mark, .gui-chip.open .happened-label, .gui-chip.open .listen-label { display: inline; }
+.gui-chip.happened.answered .happened-mark { color: #7ee0a0; }
+.gui-chip.happened.unmatched.open { color: #f0b429; border-color: #f0b42966; }
+.gui-chip.happened.error.open { color: #f08a8a; border-color: #f08a8a66; }
+/* elsewhere: amber; local only: a small green shield by the eyes; the room listened to: a small dot */
+.gui-chip.listen.external { color: #f0b429; border-color: #f0b42966; opacity: .85; }
+.gui-chip.listen.external.open { border-color: #f0b429; }
+.gui-chip.listen.local { color: #7d7; opacity: .8; }
+.gui-chip .listen-shield { width: 14px; height: 14px; margin-left: -12px; margin-top: 16px; color: #7d7; }
+.gui-chip.listen.room::after { content: ''; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px;
+  border-radius: 50%; background: currentColor; opacity: .7; }
+
+/* the pages a tap opens */
+.gui-where, .gui-happened { display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.gui-where-row { display: flex; align-items: center; gap: 12px; }
+.gui-where-row svg { width: 34px; height: 34px; flex: none; }
+.gui-where-row span { display: flex; flex-direction: column; }
+.gui-where-row small { color: var(--muted, #9ab); font-size: .9em; }
+.gui-where-row.external, .gui-where-row.external small { color: #f0b429; }
+.gui-where-local { color: #7d7; margin: 0; }
+.gui-where-wake, .gui-where-room, .gui-happened-empty { color: var(--muted, #789); margin: 0; font-size: .9em; }
+.gui-happened-turn { border-top: 1px solid var(--line, #1d2430); padding-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.gui-happened-turn:first-child { border-top: 0; padding-top: 0; }
+.gui-happened-time { color: var(--muted, #789); font-size: .8em; }
+.gui-happened-by { color: var(--muted, #9ab); font-size: .9em; }
+.gui-happened-turn.unmatched .gui-happened-by { color: #f0b429; }
+.gui-happened-turn.error .gui-happened-by { color: #f08a8a; }
+.gui-happened-said { margin: 0; }

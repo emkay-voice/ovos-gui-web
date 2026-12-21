@@ -87,6 +87,13 @@ export interface Display {
   setMotion(motion: 'full' | 'cut'): void;
   /** The places around the page for the host's own icons and bars (corners, top, bottom); they set the free edges. */
   shell: Shell;
+  /**
+   * Hears what the screen hears on the bus (the status frames: listening, speaking, what was heard and said …), as
+   * the corner chips do (corners/). Returns a function that stops it.
+   */
+  onBus(fn: (topic: string, data: Json) => void): () => void;
+  /** Says something on the bus (a GUI-1 `bus` frame; the legacy bridge passes on what it knows); false when not connected. */
+  sendBus(type: string, data?: Json): boolean;
   /** A distribution's own colours (its theme's variables: bg, card, ink, muted, line, accent, ok, bad …) and name. */
   brand(b: Branding | null): void;
   stop(): void;
@@ -634,8 +641,16 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
     else fault('not connected; the answer was not sent');
   };
 
+  const busListeners = new Set<(topic: string, data: Json) => void>();
   const onFrame = (frame: Frame) => {
     state.apply(frame);
+    if (frame.type === 'status') for (const fn of busListeners) {
+      try {
+        fn(frame.eventName, frame.data);
+      } catch (e) {
+        console.warn('[gui-web] a bus listener failed', e);
+      }
+    }
     // a skill shows its page right after a button on the host's page was tapped (Start on the device): the
     // host's page steps aside, so what was started is seen; a skill's page on its own never covers it
     if (host && frame.type === 'template' && performance.now() - hostTapped < ASKED_FROM_HOST_MS) closeHost();
@@ -697,6 +712,16 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       return spec;
     },
     shell,
+    onBus(fn) {
+      busListeners.add(fn);
+      return () => void busListeners.delete(fn);
+    },
+    sendBus: (type, data = {}) => {
+      const frame = { type: 'bus', msg_type: type, data };
+      const sent = client.send(frame);
+      if (sent) options.onSent?.(frame);
+      return sent;
+    },
     brand(b) {
       applyBrand(display, b);
     },

@@ -25,6 +25,10 @@ const ACTIVE = 'mycroft.system.active_skills';
 const FACE_ASKS = /^((ovos|visage)\.face\.(set|get|picker)|ovos\.screen\.settings\.(get|set))$/;
 const FACE_ANSWERS = /^((ovos|visage)\.face\.(state|set\.response|get\.response)|ovos\.screen\.settings\.(get|set)\.response)$/;
 const FOCUS = 'page_gained_focus';
+/** What the corner chips read besides the face's topics (corners/): who answered, local only, where things go. */
+const CHIP_HEARS = /^(ovos\.intent\.matched|question:action|ovos\.skills\.fallback\..+\.(start|response)|ovos\.local_only\.(changed|status\.response)|ovos\.gui-web\.where)$/;
+/** …and what they may ask. */
+const CHIP_ASKS = /^ovos\.local_only\.status$/;
 
 /** Legacy page names for the gui-1.md 3.4 templates (ovos-bus-client's frames and the legacy QML plugin's files). */
 const ALIASES: Record<string, string> = {
@@ -201,7 +205,7 @@ export class LegacyBridge implements Transport {
       }
     } else if (f.type === 'interaction') {
       this.event(String(f.namespace), String(f.event), (f.data as Json) ?? {});
-    } else if (f.type === 'bus' && (String(f.msg_type).startsWith(MEDIA_PREFIX) || FACE_ANSWERS.test(String(f.msg_type)))) {
+    } else if (f.type === 'bus' && (String(f.msg_type).startsWith(MEDIA_PREFIX) || FACE_ANSWERS.test(String(f.msg_type)) || CHIP_ASKS.test(String(f.msg_type)))) {
       // the screen as the media player (media.ts) answers on the core bus, as mycroft-gui's media service does
       this.core?.send(JSON.stringify({ type: f.msg_type, data: (f.data as Json) ?? {}, context: { source: 'ovos-gui-web' } }));
     } else if (f.type === 'focus') {
@@ -284,7 +288,7 @@ export class LegacyBridge implements Transport {
       return;
     }
     const topic = String(m.type ?? '');
-    if (statusRole(topic) || topic.startsWith('gui.ambient.') || topic.startsWith(MEDIA_PREFIX) || FACE_ASKS.test(topic)) this.emit({ type: 'status', event_name: topic, data: (m.data as Json) ?? {}, session_id: this.session });
+    if (statusRole(topic) || topic.startsWith('gui.ambient.') || topic.startsWith(MEDIA_PREFIX) || FACE_ASKS.test(topic) || CHIP_HEARS.test(topic)) this.emit({ type: 'status', event_name: topic, data: (m.data as Json) ?? {}, session_id: this.session });
   }
 }
 

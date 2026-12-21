@@ -6,6 +6,9 @@
  *   ?legacy=ws://host:8181/core  an OVOS without a GUI-1 adapter: ovos-gui's legacy protocol, bridged to GUI-1
  *   &face=emkay|visage|mark1 or the address of a face pack (.json anywhere, .js from this origin only)
  *   &session=default      &captions=0
+ *   &corners=listen,activity   the corner chips (corners/): where it listens, and "What happened?"
+ *   &hear=&voice=&think=        where those go (device, house, ha, own:<host>, server:<host>); default: where the bus is
+ *   &lang=da-DK                 the chips' language (default: the browser's)
  */
 import './style.css';
 import './display.css';
@@ -14,6 +17,8 @@ import { ReplayTransport, parseJsonLines } from './gui1/replay';
 import { mount } from './display';
 import { legacyOverNetwork } from './gui1/legacy';
 import { bundledFaces } from './face/packs';
+import { mountCorners } from './corners';
+import { isHomeHost } from './corners/listen';
 
 const params = new URLSearchParams(location.search);
 
@@ -171,6 +176,20 @@ function start() {
         : new ReplayTransport(demoFrames, { sessionId, loop: true, holdMs: Number(params.get('hold') ?? 3500) }),
   });
   (window as unknown as { gui1: unknown }).gui1 = display;
+  if (params.get('corners')) {
+    // where things go: what the address says, else where the bus is (this device, the house's network, elsewhere)
+    const host = (() => {
+      try {
+        return new URL(legacy || bus || '').hostname;
+      } catch {
+        return '';
+      }
+    })();
+    const there = !host || /^(127\.|localhost$|\[?::1\]?$)/.test(host) ? 'device' : isHomeHost(host) ? `own:${host}` : `server:${host}`;
+    const options: Record<string, string> = {};
+    for (const k of ['hear', 'voice', 'think']) options[k] = params.get(k) || there;
+    mountCorners(display, params.get('corners')!, { lang: params.get('lang') ?? navigator.language, options });
+  }
   // The demo offers the bundled faces.
   if (!bus && !legacy) {
     const picker = document.createElement('select');

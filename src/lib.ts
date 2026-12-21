@@ -46,3 +46,10 @@ export async function faceOnly(canvas: HTMLCanvasElement, face = 'emkay'): Promi
 export { mountPages, type PageHost, type Pages, type PagesOptions } from './panel/pagehost';
 export { applyBrand } from './display';
 export { createSettings, type Settings, type SettingsOptions, type SettingsLock, type SettingsTile, type SettingsWords, type CodeWords, type PagePart, type CornerSpec } from './panel/settings';
+// the corner chips (#13): listening and "What happened?", fed from the bus; a host's own chips by name
+export { mountCorners, registerCorner, parseCorners, cornerNames, type Corner, type CornerContext, type CornerMaker, type MountCornersOptions } from './corners';
+export { createListenChip, wherePage, partOf, partLabel, whereOf, iconOf, isHomeHost, LISTEN_ICONS, type ListenChip, type ListenOptions, type Part, type Kind, type Where } from './corners/listen';
+export { createHappenedChip, happenedPage, summarize, skillName, byLine, Questions, type HappenedChip, type HappenedOptions, type Summary, type Outcome, type Answerer, type Question } from './corners/happened';
+export { chipWords, chipLang, type Words } from './corners/words';
+export { CHIP_WORDS } from './corners/words-table';
+export { specName } from './status';
