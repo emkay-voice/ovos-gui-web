@@ -60,7 +60,7 @@
 .slot-bottom-left, .slot-bottom, .slot-bottom-right { bottom: max(10px, env(safe-area-inset-bottom)); }
 .slot-top-left, .slot-bottom-left { left: 12px; } .slot-top-right, .slot-bottom-right { right: 12px; }
 .slot-top, .slot-bottom { left: 50%; transform: translateX(-50%); }
-.shell-icon { position: relative; width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 0; background: rgba(20, 27, 36, .85); color: var(--ink); font: 22px/1 inherit; cursor: pointer; display: grid; place-items: center; }
+.shell-icon { position: relative; width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 0; background: rgba(20, 27, 36, .85); color: var(--ink); font-family: inherit; font-size: 22px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
 .shell-icon img { width: 26px; height: 26px; }
 .shell-icon.badged::after { content: ''; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
 /* A screensaver is clean: the places show again for a moment after a touch, with the face. */

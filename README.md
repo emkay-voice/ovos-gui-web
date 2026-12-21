@@ -343,10 +343,15 @@ activity,listen,settings                          … and ⚙, where a control p
 | `listen` | Where it hears, speaks and thinks (top right): eyes in a phone (this device), a house (your home: a house over HiveMind, Home Assistant, your own server), a cloud in amber (elsewhere). Faint at rest; while it listens or speaks it opens with where that goes. Local only (ovos-PHAL-plugin-netpolicy: `ovos.local_only.*`) is a green shield. A tap shows the three lines. |
 | `activity` | "What happened?" (top left): after a question, what was heard and a mark for how it went (✓, ?, ✗). A tap lists the last questions: who answered and what was said. |
 | `settings`, `menu`, `page:<id>`, `pages:<a>+<b>` | Buttons to ⚙, the control panel's menu or its pages – with the settings shell (`createSettings(…).corners(spec)`), which reaches a panel. The standalone page has none, so there they are left out. |
-| your own | `registerCorner('name', (ctx) => ({el, slot}))`; `ctx` has the words, the bus (`onBus`, `sendBus`) and `openPage`. |
+| your own | A chip: `registerCorner('name', (ctx) => ({el, slot}))`; `ctx` has the words, the bus (`onBus`, `sendBus`) and `openPage`. A button: any name with an `open`. |
 
-Each takes a place of its own (`activity@bottom-left`, or `slot` in a list), and a button its own picture and name
-(`icon`, `label`). The chips' words come in 14 languages (`&lang=`).
+Each takes a place of its own (`activity@bottom-left`, or `slot` in a list), a button its own picture and name
+(`icon`, `label`), and anything an `id`. `open` says what a tap opens instead – `settings`, `menu`, `page:<id>`, or,
+from code, a function – so the listening chip can open a distribution's own privacy page. The chips' words come in
+14 languages (`&lang=`), or the host's own (`t`); `mountCorners(…).render()` draws them again in a new language.
+
+Emkay's corners are made this way too: `activity` opening Emkay's own What happened?, `listen` its privacy page and
+`settings` its ⚙, with what only Emkay knows – where its speech plugins run – said on the bus as `ovos.gui-web.where`.
 
 The chips read the bus topics the face follows, so they work wherever the speech is done: on this device, in a
 house over HiveMind (the device's listener and voice, and the house's answers on the device's bus), or Home

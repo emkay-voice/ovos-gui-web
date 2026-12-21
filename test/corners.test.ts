@@ -146,7 +146,8 @@ describe('where it listens', () => {
     expect(chip.textContent).toContain('Kun lokalt');
     vi.advanceTimersByTime(3100);
     // a service says where things go now
-    bus('ovos.gui-web.where', { hear: 'server:stt.example.org' });
+    bus('ovos.gui-web.where', { hear: { what: 'server', host: 'stt.example.org' }, local_only: false, room: true });
+    expect(chip.className).toBe('gui-chip listen external room');
     bus('ovos.listener.record.started');
     expect(chip.className).toContain('external open');
     expect(chip.textContent).toContain('stt.example.org');
@@ -216,6 +217,28 @@ describe('corners as data', () => {
     const icon = root.querySelector('.slot-top-right .shell-icon')!;
     expect(icon.getAttribute('aria-label')).toBe('Panel');
     expect(icon.querySelector('img')!.getAttribute('src')).toBe('/logo.svg');
+  });
+
+  it('lets a distribution say what a tap opens, and give the elements ids – as Emkay does', () => {
+    const opened: string[] = [];
+    const { root, display, pages } = fakeDisplay();
+    let lang = 'en';
+    const corners = mountCorners(display, [
+      { name: 'activity', id: 'happened', open: () => void opened.push('my own What happened?') },
+      { name: 'listen', id: 'privacy-chip', open: 'page:emkay-privacy' },
+      { name: 'settings', id: 'menu-button', label: 'Settings', open: () => void opened.push('my own ⚙') },
+      { name: 'help', icon: '?', open: 'page:help' },
+    ], { t: (k) => `${lang}:${k}`, open: (name) => () => void opened.push(name) });
+    for (const id of ['happened', 'privacy-chip', 'menu-button']) (root.querySelector(`#${id}`) as HTMLElement).click();
+    (root.querySelector('[aria-label="help"]') as HTMLElement).click();
+    expect(opened).toEqual(['my own What happened?', 'page:emkay-privacy', 'my own ⚙', 'page:help']);
+    expect(pages).toHaveLength(0);
+    // another language: the chips draw themselves again
+    lang = 'da';
+    corners.render();
+    expect(root.querySelector('#happened')!.getAttribute('aria-label')).toBe('da:act.title');
+    corners();
+    expect(root.querySelector('#happened')).toBeNull();
   });
 
   it('keeps the classes a host put on a chip when it draws it again', () => {

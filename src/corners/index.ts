@@ -18,11 +18,14 @@
  *   menu         the control panel's whole menu                │ that reaches a control panel. The standalone app
  *   page:<id>    one of the panel's pages                      │ has none, so there these are left out.
  *   pages:<a>+<b>  panel pages one under the other            ┘
- *   <name>       a host's or a pack's own chip (registerCorner)
+ *   <name>       a host's or a pack's own chip (registerCorner) – or, with `open`, a button of the distribution's own
  *
+ * Every item may also say what a tap opens (`open`: "settings", "menu", "page:<id>", or – from code – a function of
+ * the host's own), so the listening chip can open a distribution's own privacy page, and an `id` for the element.
  * A chip's tap opens its own page on the screen (× closes it). The chips work wherever the speech is done – on this
  * device, in a house over HiveMind, or Home Assistant's voice – as long as what happens comes as the bus topics the
- * face follows. A service can also say where things go: `ovos.gui-web.where` {hear, voice, think}, the words partOf reads.
+ * face follows. A service can also say where things go: `ovos.gui-web.where` {hear, voice, think} – the words partOf
+ * reads, or parts {what, host} – and room (audio plugins listen to the room) and local_only (true: the shield).
  */
 import './corners.css';
 import type { Display } from '../display';
@@ -50,6 +53,8 @@ export interface CornerContext {
   sendBus: Display['sendBus'];
   /** Opens a page of the chip's own on the screen, titled, with × to close it. */
   openPage: (id: string, title: string, el: HTMLElement) => void;
+  /** What a tap opens instead of the chip's own page, when the spec says (`open`). */
+  tap?: () => void;
   /** Settings for the chips (from the address: hear, voice, think …). */
   options: Record<string, string>;
 }
@@ -59,7 +64,12 @@ export interface Corner {
   /** Where it goes when the spec doesn't say. */
   slot: Slot;
   stop?: () => void;
+  /** Draws it again (the host's language changed). */
+  render?: () => void;
 }
+
+/** What mountCorners placed: call it to take them away; `render` draws the chips again in a new language. */
+export type Corners = (() => void) & { render(): void };
 
 export type CornerMaker = (ctx: CornerContext) => Corner;
 
@@ -78,6 +88,10 @@ export const cornerNames = (): string[] => [...MAKERS.keys()];
 export interface CornerItem {
   name: string;
   slot?: Slot;
+  /** What a tap opens: settings, menu, page:<id>, pages:<a>+<b> – or, from code, a function of the host's own. */
+  open?: string | (() => void);
+  /** The element's id (a host's styles or tests find it by it). */
+  id?: string;
   /** For a button (settings, menu, a page): an image (http(s), data: or same-origin) or a short glyph. */
   icon?: string;
   label?: string;
@@ -98,6 +112,8 @@ export function parseCorners(spec: string | CornerItem[] | null | undefined): Co
         if (slot) item.slot = slot;
         if (typeof c.icon === 'string') item.icon = c.icon;
         if (typeof c.label === 'string') item.label = c.label;
+        if (typeof c.open === 'string' || typeof c.open === 'function') item.open = c.open;
+        if (typeof c.id === 'string' && /^[a-z][\w-]*$/i.test(c.id)) item.id = c.id;
         return item;
       });
   }
@@ -132,7 +148,7 @@ export interface MountCornersOptions {
 }
 
 /** Places what a spec names; returns a function that takes it away again. Unknown names are left out. */
-export function mountCorners(display: CornerHost, spec: string | CornerItem[], o: MountCornersOptions = {}): () => void {
+export function mountCorners(display: CornerHost, spec: string | CornerItem[], o: MountCornersOptions = {}): Corners {
   const lang = o.lang ?? navigator.language;
   const ctx: CornerContext = {
     display,
@@ -144,26 +160,36 @@ export function mountCorners(display: CornerHost, spec: string | CornerItem[], o
     options: o.options ?? {},
   };
   const removers: (() => void)[] = [];
-  for (const { name, slot, icon, label } of parseCorners(spec)) {
+  const renders: (() => void)[] = [];
+  /** What an item's `open` says, as a function (null: nothing that can open it here). */
+  const opener = (open: CornerItem['open'], title: string) =>
+    typeof open === 'function' ? open : typeof open === 'string' ? o.open?.(open, title) ?? null : null;
+  for (const { name, slot, icon, label, open, id } of parseCorners(spec)) {
     const make = MAKERS.get(name);
     if (!make) {
+      // a button: the shell's (settings, menu, a page), or a distribution's own with its own `open`
       const button = BUTTONS[name.replace(/^pages?:.*/, 'page')];
-      const go = button && o.open?.(name, label ?? '');
+      const go = open !== undefined ? opener(open, label ?? '') : button ? o.open?.(name, label ?? '') : null;
       if (go) {
-        removers.push(display.shell.icon(slot ?? button.slot, { label: label ?? name, icon: icon ?? button.icon, onClick: go }).remove);
-      } else if (!button) {
+        const b = display.shell.icon(slot ?? button?.slot ?? 'top-right', { label: label ?? name, icon: icon ?? button?.icon ?? '•', onClick: go });
+        if (id) b.el.id = id;
+        removers.push(b.remove);
+      } else if (!button && open === undefined) {
         console.warn(`[gui-web] nothing in a corner is called ${name} (there are: ${cornerNames().join(', ')}, and with a control panel settings, menu, page:<id>)`);
       }
       continue;
     }
-    const c = make(ctx);
+    const tap = open !== undefined ? opener(open, label ?? '') ?? undefined : undefined;
+    const c = make(tap ? { ...ctx, tap } : ctx);
+    if (id) c.el.id = id;
+    if (c.render) renders.push(c.render);
     const off = display.shell.place(slot ?? c.slot, c.el);
     removers.push(() => {
       off();
       c.stop?.();
     });
   }
-  return () => removers.forEach((r) => r());
+  return Object.assign(() => removers.forEach((r) => r()), { render: () => renders.forEach((r) => r()) });
 }
 
 const enabled = (d: Json) => d.enabled === true || d.local_only === true;
@@ -177,7 +203,7 @@ registerCorner('listen', (ctx) => {
   const chip = createListenChip({
     t: ctx.t,
     parts,
-    onOpen: () => ctx.openPage('gui-where', ctx.t('privacy.title'), wherePage(ctx.t, chip)),
+    onOpen: ctx.tap ?? (() => ctx.openPage('gui-where', ctx.t('privacy.title'), wherePage(ctx.t, chip))),
   });
   // how local only stands now (ovos-PHAL-plugin-netpolicy answers it), asked once the bus is there; nobody
   // answering leaves it off
@@ -188,7 +214,8 @@ registerCorner('listen', (ctx) => {
   const listening = ctx.onBus((topic, data) => {
     const role = statusRole(topic);
     if (role === 'listenStart') chip.active('hear', true);
-    else if (role === 'listenEnd' || role === 'failed' || role === 'stopped') chip.active('hear', false);
+    // listening is over when it ends – or when what was heard is being handled (not every listener says it ended)
+    else if (role === 'listenEnd' || role === 'thinkStart' || role === 'failed' || role === 'stopped') chip.active('hear', false);
     if (role === 'speakStart') chip.active('voice', true);
     else if (role === 'speakEnd' || role === 'stopped') chip.active('voice', false);
     if (topic === 'ovos.local_only.changed' || topic === 'ovos.local_only.status.response') chip.localOnly(enabled(data));
@@ -200,6 +227,8 @@ registerCorner('listen', (ctx) => {
       }
       chip.set(next);
       if (typeof data.room === 'boolean') chip.room(data.room);
+      // how it stands (a host telling it again, at start): the shield, without "Local only" flashing up
+      if (typeof data.local_only === 'boolean') chip.localOnly(data.local_only, true);
     }
   });
   chip.start();
@@ -207,7 +236,7 @@ registerCorner('listen', (ctx) => {
     clearInterval(ask);
     listening();
   };
-  return { el: chip.el, slot: 'top-right', stop: off };
+  return { el: chip.el, slot: 'top-right', stop: off, render: chip.render };
 });
 
 registerCorner('activity', (ctx) => {
@@ -216,9 +245,9 @@ registerCorner('activity', (ctx) => {
   });
   const chip = createHappenedChip({
     t: ctx.t,
-    onOpen: () => ctx.openPage('gui-happened', ctx.t('act.title'), happenedPage(ctx.t, questions.list, ctx.lang)),
+    onOpen: ctx.tap ?? (() => ctx.openPage('gui-happened', ctx.t('act.title'), happenedPage(ctx.t, questions.list, ctx.lang))),
   });
   const off = ctx.onBus((topic, data) => questions.push(topic, data));
   chip.start();
-  return { el: chip.el, slot: 'top-left', stop: off };
+  return { el: chip.el, slot: 'top-left', stop: off, render: chip.render };
 });

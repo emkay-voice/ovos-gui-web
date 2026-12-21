@@ -3,7 +3,7 @@ import { FrameError, focusFrame, helloFrame, interactionFrame, parseFrame } from
 
 describe('GUI-1 frames', () => {
   it('says hello as WIRE.md asks', () => {
-    expect(helloFrame()).toEqual({ type: 'hello', protocol: 'ovos-gui-1', version: 1, session_id: 'default', client: 'ovos-gui-web/0.2.0a73' });
+    expect(helloFrame()).toEqual({ type: 'hello', protocol: 'ovos-gui-1', version: 1, session_id: 'default', client: 'ovos-gui-web/0.2.0a74' });
   });
 
   it('parses every server frame type', () => {

@@ -2,7 +2,7 @@
    something happens. Every rule is on the chips' own .gui- classes. The look of Emkay's corners; a host with its own look gives its own classes (`base`). */
 .gui-chip { position: relative; height: 44px; min-width: 44px; box-sizing: border-box; padding: 0 9px; border-radius: 22px;
   border: 1px solid transparent; background: #ffffff1f; color: #ddd; opacity: .55;
-  display: flex; align-items: center; gap: 8px; font: 13px/1 inherit; cursor: pointer;
+  display: flex; align-items: center; gap: 8px; font-family: inherit; font-size: 13px; line-height: 1; cursor: pointer;
   transition: opacity .25s, background .25s; }
 .gui-chip[hidden] { display: none; }
 .gui-chip svg { width: 26px; height: 26px; flex: none; }

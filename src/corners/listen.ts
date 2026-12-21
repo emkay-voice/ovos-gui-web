@@ -114,8 +114,8 @@ export interface ListenChip {
   set(parts: Partial<Record<Kind, Part>>): void;
   /** Listening ("hear") or speaking ("voice") starts (true) or ends (false). */
   active(kind: 'hear' | 'voice', on: boolean): void;
-  /** Local only (ovos.local_only) on or off: "Local only" / "Online again" a moment. */
-  localOnly(on: boolean): void;
+  /** Local only (ovos.local_only) on or off: "Local only" / "Online again" a moment – or, `quiet`, only the shield. */
+  localOnly(on: boolean, quiet?: boolean): void;
   readonly isLocalOnly: boolean;
   /** Audio plugins listen to the room (on this device). */
   room(on: boolean): void;
@@ -187,9 +187,10 @@ export function createListenChip(o: ListenOptions): ListenChip {
         render();
       }, whereOf(parts[kind]) === 'external' ? 2500 : 800);
     },
-    localOnly(on) {
+    localOnly(on, quiet = false) {
       if (on === local) return;
       local = on;
+      if (quiet) return render();
       switched = t(on ? 'local.title' : 'local.off');
       render();
       setTimeout(() => {
