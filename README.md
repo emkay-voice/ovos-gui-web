@@ -325,7 +325,8 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   place where the package doesn't work is greyed out (`unavailable`), one where it is installed says so. The tap
   runs the panel's own installer (`client.installer`: `/api/plugins/check`, `install`, `jobs`) – older versions
   asked about first, as on the panel's Plugins page – then shows how far it is, and ends with what to say to it.
-  Nothing installs without that tap.
+  Nothing installs without that tap. Where someone else has to say yes first, a target's own installer says so:
+  the button is its `action` ("Ask the house"), and the job's `note` is shown while it waits, or when it was refused.
 - `?panel=demo` shows the menu and two pages (the system plugin's and the jam band's) with a panel made up in the
   page.
 
