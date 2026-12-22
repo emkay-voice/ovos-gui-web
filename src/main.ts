@@ -19,7 +19,14 @@ import { ReplayTransport, parseJsonLines } from './gui1/replay';
 import { mount } from './display';
 import { legacyOverNetwork } from './gui1/legacy';
 import { bundledFaces } from './face/packs';
-import { mountCorners } from './corners';
+import { mountCorners, parseCorners } from './corners';
+
+/** What the corners' buttons say on the bus (send:<type>): the legacy bridge lets those through, and only those. */
+function cornerSends(spec: string | null): string[] {
+  return parseCorners(spec)
+    .map((c) => (typeof c.open === 'string' ? /^send:([\w.:-]+)$/.exec(c.open)?.[1] : undefined))
+    .filter((t): t is string => !!t);
+}
 import { isHomeHost } from './corners/listen';
 
 const params = new URLSearchParams(location.search);
@@ -169,7 +176,7 @@ function start() {
     onSent: (f) => toast(`Sent ${String(f.event ?? f.type)} ${JSON.stringify(f.data ?? {})}`),
     transport: () =>
       legacy
-        ? legacyOverNetwork(legacy, { sessionId })
+        ? legacyOverNetwork(legacy, { sessionId, sends: cornerSends(params.get('corners')) })
         : bus
         ? new WebSocketTransport(bus)
         : params.get('follow')

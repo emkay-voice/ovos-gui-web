@@ -162,6 +162,11 @@ export interface LegacyOptions {
   settleMs?: number;
   /** Sent on the GUI socket when it opens, as mycroft-gui does; ovos-gui then replays its state. */
   hello?: Json;
+  /**
+   * Bus messages the page may say on the core bus besides the screen's own answers: the distribution's buttons
+   * (a corner's send:<type>) – each type named here, nothing else.
+   */
+  sends?: string[];
 }
 
 export class LegacyBridge implements Transport {
@@ -205,7 +210,7 @@ export class LegacyBridge implements Transport {
       }
     } else if (f.type === 'interaction') {
       this.event(String(f.namespace), String(f.event), (f.data as Json) ?? {});
-    } else if (f.type === 'bus' && (String(f.msg_type).startsWith(MEDIA_PREFIX) || FACE_ANSWERS.test(String(f.msg_type)) || CHIP_ASKS.test(String(f.msg_type)))) {
+    } else if (f.type === 'bus' && (String(f.msg_type).startsWith(MEDIA_PREFIX) || FACE_ANSWERS.test(String(f.msg_type)) || CHIP_ASKS.test(String(f.msg_type)) || this.options.sends?.includes(String(f.msg_type)))) {
       // the screen as the media player (media.ts) answers on the core bus, as mycroft-gui's media service does
       this.core?.send(JSON.stringify({ type: f.msg_type, data: (f.data as Json) ?? {}, context: { source: 'ovos-gui-web' } }));
     } else if (f.type === 'focus') {
