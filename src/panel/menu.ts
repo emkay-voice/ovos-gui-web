@@ -19,6 +19,8 @@ export interface MenuOptions {
   /** The whole panel, in the host's frame. When the panel says `screen.frame_pages: "one"` (webui.screen), the
    * pages a screen can't draw are left out and this is the menu's last row instead; otherwise unused. */
   wholePanel?: { label: string; image?: string; onOpen: () => void };
+  /** Pages the host has a place for elsewhere: not in this menu. */
+  leaveOut?: (page: PanelNavPage) => boolean;
 }
 
 /** How a host shows one of the pinned pages as a tile: its own name, picture and a line on how it is now. */
@@ -131,7 +133,7 @@ export function menuOf(client: PanelClient, nav: PanelNav, strings: Record<strin
   if (pinned.length && opts.favourites !== false) root.append(groupEl(t('nav.group.favourites', 'Favourites'), pinned));
   // a distribution's screen may list only the pages it draws, and one row for the panel itself (webui.screen)
   const one = nav.screen?.frame_pages === 'one' && !!opts.wholePanel;
-  const listed = one ? nav.pages.filter((p) => p.described) : nav.pages;
+  const listed = nav.pages.filter((p) => (!one || p.described) && !opts.leaveOut?.(p));
   let more: HTMLDetailsElement | null = null;
   for (const g of nav.groups) {
     const pages = listed.filter((p) => p.group === g.id);

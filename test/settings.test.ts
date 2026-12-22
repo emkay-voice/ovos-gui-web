@@ -317,4 +317,30 @@ describe('the settings shell', () => {
     expect(await s.guide()).toBe(false);
     expect(shown.length).toBe(0);
   });
+
+  it('what the host lent ⚙ goes back also when the code page takes its place, and when it is drawn anew', async () => {
+    let locked = false;
+    const menu = document.createElement('div'), bar = document.createElement('p');
+    menu.append(bar);
+    const { s, shown } = setup({
+      around: () => ({ top: [bar], closed: () => menu.append(bar) }),
+      lock: { locked: () => locked, tryCode: (code) => { locked = code !== '1234'; return Promise.resolve(!locked); } },
+    });
+    await s.open();
+    expect(menu.contains(bar)).toBe(false);
+    await s.open();                                      // drawn anew: lent once more
+    expect(shown.at(-1)!.el.contains(bar)).toBe(true);
+    locked = true;
+    await s.open();                                      // the same id: the screen doesn't close the page before it
+    expect(shown.at(-1)!.el.querySelector('.cp-code, form')).not.toBeNull();
+    expect(menu.contains(bar)).toBe(true);
+  });
+
+  it('a page the host has a place for is left out of the whole menu', async () => {
+    const { s, shown } = setup({ leaveOut: (p) => p.id === 'jamband' });
+    await s.menu();
+    const rows = [...shown.at(-1)!.el.querySelectorAll<HTMLElement>('.cp-row')].map((r) => r.dataset.page);
+    expect(rows).toContain('mine');
+    expect(rows).not.toContain('jamband');
+  });
 });
