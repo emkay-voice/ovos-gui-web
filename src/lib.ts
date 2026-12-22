@@ -45,7 +45,7 @@ export async function faceOnly(canvas: HTMLCanvasElement, face = 'emkay'): Promi
 // the settings shell (#8): ⚙, the panel's menu and its pages on the screen, the same for every host
 export { mountPages, type PageHost, type Pages, type PagesOptions } from './panel/pagehost';
 export { applyBrand } from './display';
-export { createSettings, type Settings, type SettingsOptions, type SettingsLock, type SettingsTile, type SettingsWords, type CodeWords, type PagePart, type CornerSpec } from './panel/settings';
+export { createSettings, type Settings, type SettingsOptions, type SettingsLock, type SettingsTile, type SettingsWords, type CodeWords, type PagePart } from './panel/settings';
 // the corner chips (#13): listening and "What happened?", fed from the bus; a host's own chips by name
 export { mountCorners, registerCorner, parseCorners, cornerNames, type Corner, type CornerContext, type CornerHost, type CornerItem, type CornerMaker, type Corners, type MountCornersOptions } from './corners';
 export { createListenChip, wherePage, partOf, partLabel, whereOf, iconOf, isHomeHost, LISTEN_ICONS, type ListenChip, type ListenOptions, type Part, type Kind, type Where } from './corners/listen';

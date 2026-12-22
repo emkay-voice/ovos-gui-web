@@ -294,8 +294,7 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   never just a lock.
 - **Corners as data** (`settings.corners(spec)`): the corners' spec (see [Corners](#corners)) –
   `"activity,listen,settings"` or a list of `{name, slot, icon, label}` – places the live chips and the buttons to ⚙,
-  the menu and panel pages together. The older form, `{"slot": "top-right", "open": "settings", "icon": "⚙"}`, still
-  places a button, or a host's own element (`el`) with its own `open`.
+  the menu and panel pages together.
 - **A host's settings**: `drawPinnedMenu(client, {lang, title, max, all, look, onOpen})` draws only the pinned pages
   (`webui.pages.pinned`, in the panel's order, at most `max`) as one grid, and last a tile for the whole menu. `look`
   gives a tile the host's own name, picture and a line on how it is now, or leaves it out.
@@ -363,8 +362,8 @@ that question's. Where things go comes from the address (`hear`, `voice`, `think
 `public`, `own:<host>`, `server:<host>`; default where the bus is), or from a service on the bus:
 `ovos.gui-web.where` `{hear, voice, think}`.
 
-A host with its own look and words uses the parts – `createListenChip`, `createHappenedChip`, `summarize`,
-`Questions` – with its own element, classes (`base`; classes it adds itself stay) and `t`, as Emkay does.
+What happened's reading of a question (`summarize`, `skillName`) and the listening chip's places (`partLabel`,
+`whereOf`, `LISTEN_ICONS`) are exported too, for a host's own views of the same things (Emkay's What happened? page).
 
 ## Run it
 

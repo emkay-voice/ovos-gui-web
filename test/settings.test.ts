@@ -130,19 +130,15 @@ describe('the settings shell', () => {
     expect(onTap).toHaveBeenCalledWith('ovos.mine.x', expect.anything());
   });
 
-  it('corners as data: ⚙, the whole menu and panel pages, and a host’s own chip', async () => {
+  it('corners as data: ⚙, the whole menu and panel pages, in the corners’ words', async () => {
     const { s, shown, display } = setup();
-    const chip = document.createElement('button');
-    const mine = vi.fn();
-    chip.onclick = mine;
     const remove = s.corners([
-      { slot: 'top-right', open: 'settings', icon: '⚙', label: 'Indstillinger' },
-      { slot: 'top-left', open: 'menu', label: 'Alle' },
-      { slot: 'bottom-right', open: 'pages:jamband,kiosk', label: 'To sider' },
-      { slot: 'top-left', el: chip },
+      { name: 'settings', slot: 'top-right', icon: '⚙', label: 'Indstillinger' },
+      { name: 'menu', slot: 'top-left', label: 'Alle' },
+      { name: 'pages:jamband+kiosk', slot: 'bottom-right', label: 'To sider' },
     ]);
     const placed = (display as unknown as { shell: { placed: [string, HTMLButtonElement][] } }).shell.placed;
-    expect(placed.map((p) => p[0])).toEqual(['top-right', 'top-left', 'bottom-right', 'top-left']);
+    expect(placed.map((p) => p[0])).toEqual(['top-right', 'top-left', 'bottom-right']);
     placed[0][1].click();
     await flush();
     await flush();
@@ -155,8 +151,6 @@ describe('the settings shell', () => {
     await flush();
     await flush();
     expect(shown.at(-1)!.title).toBe('To sider');
-    chip.click();
-    expect(mine).toHaveBeenCalled();
     remove();
     expect(placed.length).toBe(0);
   });

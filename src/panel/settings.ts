@@ -15,30 +15,7 @@ import { type PanelClient, type PanelNavPage, type PanelBlock } from './client';
 import { labelKey, type DrawOptions, type DrawnPage } from './draw';
 import { drawPanelMenu, drawPinnedMenu, openPanelPage, type TileLook } from './menu';
 import type { PageHost } from './pagehost';
-import type { Slot } from '../shell';
 import { mountCorners, type CornerItem } from '../corners';
-
-/**
- * A button in one of the screen's corners (the shell's places) and what it opens – as data, so a host or a
- * distribution can say it in its configuration:
- *
- *   {"slot": "top-right", "open": "settings", "icon": "⚙", "label": "Settings"}
- *   {"slot": "top-right", "open": "page:my-privacy", "icon": "data:image/svg+xml;base64,…", "label": "Privacy"}
- *   {"slot": "top-left",  "open": "menu"}
- *
- * `open` is "settings" (⚙), "menu" (the panel's whole menu), "page:<id>" or "pages:<id>,<id>" (panel pages on one
- * page). A host may also give its own element (`el`, a live chip it draws itself) or its own `open` function.
- */
-export interface CornerSpec {
-  slot: Slot;
-  /** What a tap opens; a function is the host's own. Without it (an `el` that opens itself), nothing more. */
-  open?: string | (() => void);
-  /** An image (http(s), data: or same-origin) or a short glyph, for a button the shell draws. */
-  icon?: string;
-  label?: string;
-  /** The host's own element, placed as it is (it draws itself: a chip that says how things stand). */
-  el?: HTMLElement;
-}
 
 /** The shell's words; a host gives its own (in its language). */
 export interface SettingsWords {
@@ -182,7 +159,7 @@ export interface Settings {
    * string ("activity,listen,settings") or a list of {name, slot, icon, label} – places the chips and the buttons
    * together (corners/), as a distribution says it in its configuration.
    */
-  corners(spec: CornerSpec[] | string | CornerItem[]): () => void;
+  corners(spec: string | CornerItem[]): () => void;
 }
 
 /** The browser's offer to install, kept from when it came (it comes once, early). */
@@ -431,8 +408,7 @@ export function createSettings(display: PageHost, opts: SettingsOptions): Settin
   }
 
   /** What a corner's `open` says, as a function. */
-  function opener(open: CornerSpec['open'], title: string): (() => void) | null {
-    if (typeof open === 'function') return open;
+  function opener(open: string, title: string): (() => void) | null {
     if (!open) return null;
     if (open === 'settings') return () => void open_();
     if (open === 'menu') return () => void menu();
@@ -446,24 +422,11 @@ export function createSettings(display: PageHost, opts: SettingsOptions): Settin
   }
   const open_ = open;
 
-  function corners(spec: CornerSpec[] | string | CornerItem[]): () => void {
-    // the corners' words: chips and buttons together, the buttons opened here
-    if (typeof spec === 'string' || spec.every((c) => 'name' in c)) {
-      return mountCorners(display, spec as string | CornerItem[], { lang: opts.lang(), open: (name, title) => opener(name, title || name) });
-    }
-    const removers: (() => void)[] = [];
-    for (const c of spec) {
-      const go = opener(c.open, c.label ?? '');
-      if (c.el) {
-        if (go) c.el.addEventListener('click', go);
-        removers.push(display.shell.place(c.slot, c.el));
-        continue;
-      }
-      if (!go) continue;
-      removers.push(display.shell.icon(c.slot, { label: c.label ?? '', icon: c.icon ?? '⚙', onClick: go }).remove);
-    }
-    return () => removers.forEach((r) => r());
+  function corners(spec: string | CornerItem[]): () => void {
+    // the corners' words: chips and buttons together, the buttons to ⚙, the menu and pages opened here
+    return mountCorners(display, spec, { lang: opts.lang(), open: (name, title) => opener(name, title || name) });
   }
+
 
   /** The Setup guide (Settings.guide). The panel's own steps are the Setup page's blocks headed setup.d.<step>. */
   async function guide(title?: string): Promise<boolean> {

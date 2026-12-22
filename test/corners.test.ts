@@ -115,13 +115,12 @@ describe('what happened', () => {
     expect(happenedPage(chipWords('en'), []).textContent).toBe('Nothing yet. Say something.');
   });
 
-  it('draws into a host’s own element with the host’s classes and words', () => {
-    const el = document.createElement('button');
-    const chip = createHappenedChip({ el, base: 'corner happened', t: (k) => `[${k}]` });
+  it('speaks the host’s words', () => {
+    const chip = createHappenedChip({ t: (k) => `[${k}]` });
     chip.start();
     chip.show({ text: '', outcome: 'unmatched' });
-    expect(el.className).toBe('corner happened open unmatched');
-    expect(el.querySelector('.happened-label')!.textContent).toBe('[happened.unmatched]');
+    expect(chip.el.className).toBe('gui-chip happened open unmatched');
+    expect(chip.el.querySelector('.happened-label')!.textContent).toBe('[happened.unmatched]');
   });
 });
 
@@ -241,18 +240,6 @@ describe('corners as data', () => {
     expect(root.querySelector('#happened')).toBeNull();
   });
 
-  it('keeps the classes a host put on a chip when it draws it again', () => {
-    const el = document.createElement('button');
-    el.classList.add('in-shell');
-    const chip = createListenChip({ el, base: 'corner privacy-chip', t: chipWords('en') });
-    chip.start();
-    chip.active('hear', true);
-    expect(el.className).toBe('corner privacy-chip device open in-shell');
-    const h = createHappenedChip({ el: Object.assign(document.createElement('button'), { className: 'in-shell' }), base: 'corner happened', t: chipWords('en') });
-    h.start();
-    h.show({ text: 'x', outcome: 'error' });
-    expect(h.el.className).toBe('corner happened open error in-shell');
-  });
 });
 
 describe('Home Assistant’s voice (Emkay Assist)', () => {

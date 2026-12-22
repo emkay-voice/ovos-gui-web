@@ -47,16 +47,6 @@ const SHIELD = `<svg class="listen-shield" viewBox="0 0 64 64" aria-hidden="true
   Q54 49 32 58 Q10 49 10 30 V13 Z" fill="currentColor"/><path d="M22 32 l7 7 l13 -14" fill="none" stroke="#000"
   stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-/**
- * A chip's classes: its own, then any a host put on the element itself (Emkay's in-shell), so a redraw keeps them.
- * `managed` are the state classes the chip sets and takes away again.
- */
-export function withHostClasses(el: HTMLElement, base: string, managed: string[], next: string): string {
-  const own = new Set([...base.split(/\s+/), ...managed]);
-  const host = [...el.classList].filter((c) => !own.has(c));
-  return [next, ...host].join(' ');
-}
-
 const RANK: Record<Where, number> = { device: 0, house: 1, external: 2 };
 
 /** A host on the house's own network: a name without dots, .local and the like, or a private address. */
@@ -130,18 +120,12 @@ export interface ListenChip {
 
 export interface ListenOptions {
   t: Words;
-  el?: HTMLElement;
-  /** The classes before the chip's state (default "gui-chip listen"); a host keeps its own look with its own. */
-  base?: string;
   parts?: Partial<Record<Kind, Part>>;
   onOpen?: () => void;
-  /** After each change (a host's own page or the control panel's mirrors it). */
-  onRender?: (now: { hear: string; voice: string; think: string; room: boolean; local_only: boolean }) => void;
 }
 
 export function createListenChip(o: ListenOptions): ListenChip {
-  const chip = o.el ?? document.createElement('button');
-  const base = o.base ?? 'gui-chip listen';
+  const chip = document.createElement('button');
   const t = o.t;
   let parts: Record<Kind, Part> = { hear: { what: 'device' }, voice: { what: 'device' }, think: { what: 'device' }, ...o.parts };
   let active: 'hear' | 'voice' | null = null;
@@ -157,10 +141,8 @@ export function createListenChip(o: ListenOptions): ListenChip {
     const where = whereOf(shown);
     chip.innerHTML = `${LISTEN_ICONS[iconOf(shown)]}${local ? SHIELD : ''}<span class="listen-label"></span>`;
     chip.querySelector('.listen-label')!.textContent = switched || label(shown);
-    chip.className = withHostClasses(chip, base, ['device', 'house', 'external', 'open', 'local', 'room'],
-      `${base} ${where}${active || switched ? ' open' : ''}${local ? ' local' : ''}${room ? ' room' : ''}`);
+    chip.className = `gui-chip listen ${where}${active || switched ? ' open' : ''}${local ? ' local' : ''}${room ? ' room' : ''}`;
     chip.setAttribute('aria-label', `${t('privacy.chip')}: ${label(shown)}${local ? ` · ${t('local.title')}` : ''}`);
-    o.onRender?.({ hear: label(parts.hear), voice: label(parts.voice), think: label(parts.think), room, local_only: local });
   }
 
   if (o.onOpen) chip.addEventListener('click', () => o.onOpen!());

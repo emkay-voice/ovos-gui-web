@@ -8,7 +8,6 @@
  * they come, and `happenedPage` lists the last questions when the chip is tapped.
  */
 import { specName } from '../status';
-import { withHostClasses } from './listen';
 import type { Words } from './words';
 
 type Data = Record<string, unknown>;
@@ -120,25 +119,19 @@ export interface HappenedChip {
 
 export interface HappenedOptions {
   t: Words;
-  /** The host's own element (a button); without it one is made. */
-  el?: HTMLElement;
-  /** The classes before the chip's state (default "gui-chip happened"); a host keeps its own look with its own. */
-  base?: string;
   /** A tap: opens What happened?. */
   onOpen?: () => void;
 }
 
 export function createHappenedChip(o: HappenedOptions): HappenedChip {
-  const chip = o.el ?? document.createElement('button');
-  const base = o.base ?? 'gui-chip happened';
+  const chip = document.createElement('button');
   let last: { text: string; outcome: Outcome } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const t = o.t;
 
   function render(open = false): void {
     chip.innerHTML = `${ICON}<span class="happened-mark"></span><span class="happened-label"></span>`;
-    chip.className = withHostClasses(chip, base, ['open', 'answered', 'unmatched', 'error'],
-      `${base}${open ? ' open' : ''}${last ? ` ${last.outcome}` : ''}`);
+    chip.className = `gui-chip happened${open ? ' open' : ''}${last ? ` ${last.outcome}` : ''}`;
     if (last) {
       chip.querySelector('.happened-mark')!.textContent = MARK[last.outcome] || '';
       chip.querySelector('.happened-label')!.textContent = last.text ? `“${last.text}”` : t(`happened.${last.outcome}`);
