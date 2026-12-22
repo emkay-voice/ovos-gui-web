@@ -292,6 +292,9 @@ li.tap:active { transform: scale(.97); }
 .host-page .host-x, .host-page .host-back { border: 0; background: transparent; color: var(--muted); font-size: 1.8em; line-height: 1; min-width: 44px; min-height: 44px; border-radius: 50%; cursor: pointer; }
 .host-page .host-x:hover, .host-page .host-x:focus-visible, .host-page .host-back:hover, .host-page .host-back:focus-visible { color: var(--ink); background: var(--card); }
 .host-page .host-back { font-size: 2.2em; }
+/* round, not a page's pill button: .page button's padding would stretch × and ‹ */
+.gui1-display .page.host-page .host-head .host-x, .gui1-display .page.host-page .host-head .host-back {
+  padding: 0; border: 0; border-radius: 50%; width: 44px; height: 44px; min-height: 44px; flex: none; }
 
 /* The settings shell with no face (panel/pagehost.ts, mountPages): the pages fill a page of the host's own, read
    from the top and scrolled with the window, as wide as reads well. */

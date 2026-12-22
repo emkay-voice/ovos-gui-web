@@ -146,6 +146,11 @@
 .cp-page .cp-searched { display: flex; flex-direction: column; gap: 10px; }
 .cp-page input.cp-search { width: 100%; }
 .cp-page.cp-code label { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+/* "keep unlocked": the box beside its words, not over them */
+.cp-page.cp-code label.cp-check { flex-direction: row; align-items: flex-start; gap: 12px; }
+.cp-page .cp-check input[type='checkbox'] { flex: none; width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--cp-accent); }
+/* what is never locked, under the code: a little apart */
+.cp-page.cp-code .cp-open { margin-top: 18px; width: 100%; }
 
 /* installing one package (install.ts): what it is, where it goes, how it went */
 .cp-page.cp-install .card { display: flex; flex-direction: column; gap: 10px; max-width: 40em; }

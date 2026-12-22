@@ -291,10 +291,14 @@ export function createSettings(display: PageHost, opts: SettingsOptions): Settin
       page.append(form);
       // what is never locked, under the code (⚙ locked)
       if (tiles.length) {
+        // in the menu's look: the same tiles as ⚙ unlocked
+        const menu = document.createElement('div');
+        menu.className = 'cp-menu cp-pinned cp-open';
         const grid = document.createElement('div');
         grid.className = 'cp-tiles cp-open-tiles';
         hostTiles(grid, tiles);
-        page.append(grid);
+        menu.append(grid);
+        page.append(menu);
       }
       const words_ = words();
       display.showPage(page, { id, title, closeLabel: words_.close, backLabel: words_.back, ...(back ? { onBack: back } : {}) });
