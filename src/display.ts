@@ -426,6 +426,22 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   let askTimer: ReturnType<typeof setTimeout> | undefined;
   /** A page that leaves room for the face's bubble (a framed picture, pictures to choose from): all that is said shows in it. */
   const bubblesOver = () => (page.firstElementChild as HTMLElement | null)?.dataset?.bubbles !== undefined;
+  /** The line said last: a page that leaves room for the bubble and comes up while it is said (or just after) shows it. */
+  let lastLine = { text: '', said: -Infinity, speaking: false, ended: -Infinity };
+  /** A skill that speaks first and shows its picture after (Bricks): the line still comes in the bubble over it. */
+  const lineSoFar = () => {
+    const now = performance.now();
+    if (!lastLine.text || askOver.childElementCount) return;
+    const recent = lastLine.speaking || now - lastLine.said < 4000 || now - lastLine.ended < LINGER_MS;
+    if (!recent) return;
+    question = lastLine.text;
+    lineOnly = true;
+    showAsk();
+    if (!lastLine.speaking && Number.isFinite(lastLine.ended)) {
+      clearTimeout(askTimer);
+      askTimer = setTimeout(closeAsk, Math.max(1000, LINGER_MS - (now - lastLine.ended)));
+    }
+  };
   const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const closeAsk = () => {
     question = '';
@@ -547,7 +563,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
         question = el.dataset.ask;
         lineOnly = false;
         showAsk();
-      }
+      } else if (el && el.dataset.bubbles !== undefined && !samePage) lineSoFar();
       if (ns?.template === 'SYSTEM_face') controller.sleeping = Boolean(ns.data.sleeping);
     }
     const content = page.childElementCount > 0;
@@ -680,6 +696,10 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       // a question over the page: shown when its audio starts (or soon, if no audio says so); any other line, an
       // answer heard, or stop takes it away
       // the question the bubble already shows (pictures to choose from, then the skill asks it aloud): it stays
+      if (spoken) lastLine = { text: (frame.data.utterance as string).trim(), said: performance.now(), speaking: false, ended: -Infinity };
+      else if (role === 'speakStart') lastLine.speaking = true;
+      else if (role === 'speakEnd') lastLine = { ...lastLine, speaking: false, ended: performance.now() };
+      else if (role === 'listenStart' || role === 'thinkStart' || role === 'stopped') lastLine = { ...lastLine, text: '' };
       const same = spoken && askOver.childElementCount > 0 && plain(question) === plain(frame.data.utterance as string);
       if (same) lineOnly = lineOnly && frame.data.expect_response !== true;
       else if (spoken) {
