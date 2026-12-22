@@ -153,6 +153,18 @@ describe('the settings shell', () => {
     expect(shown.at(-1)!.title).toBe('To sider');
     remove();
     expect(placed.length).toBe(0);
+    // the chips with what the host knows, a tap opening a panel page (a device's own "where", from its address)
+    s.corners('listen>page:jamband', { lang: 'da', options: { think: 'house' } });
+    const chip = placed[0][1];
+    expect(chip.className).toBe('gui-chip listen house');
+    chip.click();
+    await flush();
+    await flush();
+    expect(shown.at(-1)!.id).toBe('corner:jamband');
+    // its own page: titled as the page is, and × only (no ‹ to ⚙ it did not come from)
+    expect(shown.at(-1)!.title).toBeTruthy();
+    expect(shown.at(-1)!.title).not.toContain('page:');
+    expect(shown.at(-1)!.onBack).toBeUndefined();
   });
 
   it('wears the distribution’s look from the panel', async () => {

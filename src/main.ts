@@ -9,6 +9,8 @@
  *   &corners=listen,activity   the corner chips (corners/): where it listens, and "What happened?"
  *   &hear=&voice=&think=        where those go (device, house, ha, own:<host>, server:<host>); default: where the bus is
  *   &lang=da-DK                 the chips' language (default: the browser's)
+ *   &panel=http://host:8080/panel/   a distribution's control panel API: its pages open on the screen (settings
+ *                               shell), so the corners can open them: corners=listen>page:emkay-where,activity
  */
 import './style.css';
 import './display.css';
@@ -23,6 +25,7 @@ import { isHomeHost } from './corners/listen';
 const params = new URLSearchParams(location.search);
 
 // ?panel=demo: the control panel's menu and described pages on the screen (#7), with a panel made up here
+const panelUrl = params.get('panel') && params.get('panel') !== 'demo' ? params.get('panel')! : null;
 if (params.get('panel') === 'demo') {
   void Promise.all([import('./panel/demo'), import('./panel/panel.css')]).then(([m]) => {
     document.body.classList.add('panel-demo');
@@ -188,7 +191,12 @@ function start() {
     const there = !host || /^(127\.|localhost$|\[?::1\]?$)/.test(host) ? 'device' : isHomeHost(host) ? `own:${host}` : `server:${host}`;
     const options: Record<string, string> = {};
     for (const k of ['hear', 'voice', 'think']) options[k] = params.get(k) || there;
-    mountCorners(display, params.get('corners')!, { lang: params.get('lang') ?? navigator.language, options });
+    const lang = params.get('lang') ?? navigator.language;
+    const spec = params.get('corners')!;
+    // with a distribution's control panel, its pages on the screen (the settings shell, as Emkay and Emkay Home
+    // have it): the corners may open them (listen>page:<id>, settings)
+    if (panelUrl) void settingsShell(display, panelUrl, lang).then((s) => s.corners(spec, { lang, options }));
+    else mountCorners(display, spec, { lang, options });
   }
   // The demo offers the bundled faces.
   if (!bus && !legacy) {
@@ -201,6 +209,20 @@ function start() {
     display.shell.place('top-left', picker);
   }
   performance.mark('gui1-face-ready');
+}
+
+/** The settings shell on the standalone screen, for a distribution's control panel at `url` (&panel=). */
+async function settingsShell(display: ReturnType<typeof mount>, url: string, lang: string) {
+  const [{ createSettings }, { httpPanel }, { chipWords }] = await Promise.all([
+    import('./panel/settings'), import('./panel/client'), import('./corners/words'), import('./panel/panel.css'),
+  ]);
+  const t = chipWords(lang);
+  return createSettings(display, {
+    panel: httpPanel(url),
+    lang: () => lang,
+    words: () => ({ settings: t('shell.settings'), all: t('shell.all'), close: t('chip.close'), back: t('shell.back'),
+      setup: t('shell.setup'), panel: t('shell.panel') }),
+  });
 }
 
 /**

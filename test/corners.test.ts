@@ -175,6 +175,10 @@ describe('where it listens', () => {
 describe('corners as a spec', () => {
   it('reads names and places, and takes chips of a host’s own', () => {
     expect(parseCorners('listen, activity@bottom-left,x@nowhere')).toEqual([{ name: 'listen' }, { name: 'activity', slot: 'bottom-left' }, { name: 'x' }]);
+    expect(parseCorners('listen>page:emkay-where,activity>menu@bottom-left,help>pages:a+b@top')).toEqual([
+      { name: 'listen', open: 'page:emkay-where' }, { name: 'activity', open: 'menu', slot: 'bottom-left' },
+      { name: 'help', open: 'pages:a+b', slot: 'top' },
+    ]);
     registerCorner('clock', () => ({ el: Object.assign(document.createElement('span'), { className: 'clock' }), slot: 'top' }));
     const { root, display } = fakeDisplay();
     const off = mountCorners(display, 'clock,nothing');

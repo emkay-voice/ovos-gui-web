@@ -4,6 +4,7 @@
  *
  *   ?corners=activity,listen,settings
  *   ?corners=activity@bottom-left,listen        something in another place
+ *   ?corners=listen>page:emkay-where,activity   what a tap opens (with a control panel: &panel=)
  *   &hear=house&voice=house&think=house         where things go, when the screen can't see it on the bus
  *
  * or the same as a list, with a picture and a name of the distribution's own:
@@ -98,7 +99,8 @@ export interface CornerItem {
 }
 
 /**
- * A spec as a list: "listen,activity@bottom-left" → [{name: "listen"}, {name: "activity", slot: "bottom-left"}];
+ * A spec as a list: "listen>page:where,activity@bottom-left" → [{name: "listen", open: "page:where"},
+ * {name: "activity", slot: "bottom-left"}];
  * a list (from JSON) is checked and kept – an unknown place is dropped, the thing stays.
  */
 export function parseCorners(spec: string | CornerItem[] | null | undefined): CornerItem[] {
@@ -122,9 +124,14 @@ export function parseCorners(spec: string | CornerItem[] | null | undefined): Co
     .map((s) => s.trim())
     .filter(Boolean)
     .map((s) => {
-      const [name, at] = s.split('@');
+      // name>open@slot – what a tap opens, and the place, both optional
+      const [what, at] = s.split('@');
+      const [name, open] = what.split('>');
+      const item: CornerItem = { name: name.trim() };
+      if (open?.trim()) item.open = open.trim();
       const slot = slotOf(at);
-      return slot ? { name: name.trim(), slot } : { name: name.trim() };
+      if (slot) item.slot = slot;
+      return item;
     });
 }
 

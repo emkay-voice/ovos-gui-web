@@ -1,5 +1,5 @@
 /**
- * The corner chips' words in the 14 languages Emkay speaks (from Emkay's own texts, locale/<lang>/*.dialog, with
+ * The corner chips' and the standalone settings shell's words in the 14 languages Emkay speaks (from Emkay's own texts, locale/<lang>/*.dialog, with
  * the Emkay-only lines made general). A host gives its own words instead (`t`), as Emkay does.
  * Keep the keys the same in every language (test/corners.test.ts checks it).
  */
@@ -37,6 +37,11 @@ export const CHIP_WORDS: Record<string, Record<string, string>> = {
     "privacy.title": "Where it hears, speaks and thinks",
     "privacy.voice": "Speaks",
     "privacy.wake": "The wake word always listens on this device – nothing is sent before it is heard.",
+    "shell.all": "All settings",
+    "shell.back": "Back",
+    "shell.panel": "Control panel",
+    "shell.settings": "Settings",
+    "shell.setup": "Setup",
   },
   "da": {
     "act.by.converse": "I en samtale: {skill}",
@@ -71,6 +76,11 @@ export const CHIP_WORDS: Record<string, Record<string, string>> = {
     "privacy.title": "Hvor den hører, taler og tænker",
     "privacy.voice": "Taler",
     "privacy.wake": "Vækkeordet lytter altid på denne enhed – intet sendes, før det er hørt.",
+    "shell.all": "Alle indstillinger",
+    "shell.back": "Tilbage",
+    "shell.panel": "Kontrolpanel",
+    "shell.settings": "Indstillinger",
+    "shell.setup": "Opsætning",
   },
   "de": {
     "act.by.converse": "Im Gespräch: {skill}",
@@ -105,6 +115,11 @@ export const CHIP_WORDS: Record<string, Record<string, string>> = {
     "privacy.title": "Wo es hört, spricht und denkt",
     "privacy.voice": "Spricht",
     "privacy.wake": "Das Aktivierungswort hört immer auf diesem Gerät – nichts wird gesendet, bevor es gehört wurde.",
+    "shell.all": "Alle Einstellungen",
+    "shell.back": "Zurück",
+    "shell.panel": "Systemsteuerung",
+    "shell.settings": "Einstellungen",
+    "shell.setup": "Einrichtung",
   },
   "sv": {
     "act.by.converse": "I ett samtal: {skill}",
@@ -139,6 +154,11 @@ export const CHIP_WORDS: Record<string, Record<string, string>> = {
     "privacy.title": "Var den hör, talar och tänker",
     "privacy.voice": "Talar",
     "privacy.wake": "Väckningsordet lyssnar alltid på den här enheten – inget skickas innan det har hörts.",
+    "shell.all": "Alla inställningar",
+    "shell.back": "Tillbaka",
+    "shell.panel": "Kontrollpanel",
+    "shell.settings": "Inställningar",
+    "shell.setup": "Konfiguration",
   },
   "nb": {
     "act.by.converse": "I en samtale: {skill}",
@@ -173,6 +193,11 @@ export const CHIP_WORDS: Record<string, Record<string, string>> = {
     "privacy.title": "Hvor den hører, snakker og tenker",
     "privacy.voice": "Snakker",
     "privacy.wake": "Vekkeordet lytter alltid på denne enheten – ingenting sendes før det er hørt.",
+    "shell.all": "Alle innstillinger",
+    "shell.back": "Tilbake",
+    "shell.panel": "Kontrollpanel",
+    "shell.settings": "Innstillinger",
+    "shell.setup": "Oppsett",
   },
   "nl": {
     "act.by.converse": "In een gesprek: {skill}",
@@ -207,6 +232,11 @@ export const CHIP_WORDS: Record<string, Record<string, string>> = {
     "privacy.title": "Waar hij luistert, spreekt en denkt",
     "privacy.voice": "Spreekt",
     "privacy.wake": "Het activeringswoord luistert altijd op dit apparaat – er wordt niets verstuurd voordat het gehoord is.",
+    "shell.all": "Alle instellingen",
+    "shell.back": "Terug",
+    "shell.panel": "Configuratiescherm",
+    "shell.settings": "Instellingen",
+    "shell.setup": "Instellen",
   },
   "fr": {
     "act.by.converse": "Dans une conversation : {skill}",
@@ -241,6 +271,11 @@ export const CHIP_WORDS: Record<string, Record<string, string>> = {
     "privacy.title": "Où il écoute, parle et réfléchit",
     "privacy.voice": "Parle",
     "privacy.wake": "Le mot d'activation écoute toujours sur cet appareil – rien n'est envoyé avant qu'il soit entendu.",
+    "shell.all": "Tous les réglages",
+    "shell.back": "Retour",
+    "shell.panel": "Panneau de configuration",
+    "shell.settings": "Réglages",
+    "shell.setup": "Configuration",
   },
   "es": {
     "act.by.converse": "En una conversación: {skill}",
@@ -275,6 +310,11 @@ export const CHIP_WORDS: Record<string, Record<string, string>> = {
     "privacy.title": "Dónde escucha, habla y piensa",
     "privacy.voice": "Habla",
     "privacy.wake": "La palabra de activación siempre escucha en este dispositivo: no se envía nada antes de oírla.",
+    "shell.all": "Todos los ajustes",
+    "shell.back": "Atrás",
+    "shell.panel": "Panel de control",
+    "shell.settings": "Ajustes",
+    "shell.setup": "Configuración",
   },
   "ca": {
     "act.by.converse": "En una conversa: {skill}",
@@ -309,6 +349,11 @@ export const CHIP_WORDS: Record<string, Record<string, string>> = {
     "privacy.title": "On escolta, parla i pensa",
     "privacy.voice": "Parla",
     "privacy.wake": "La paraula d'activació sempre escolta en aquest dispositiu: no s'envia res abans de sentir-la.",
+    "shell.all": "Tota la configuració",
+    "shell.back": "Enrere",
+    "shell.panel": "Tauler de control",
+    "shell.settings": "Configuració",
+    "shell.setup": "Configuració",
   },
   "gl": {
     "act.by.converse": "Nunha conversa: {skill}",
@@ -343,6 +388,11 @@ export const CHIP_WORDS: Record<string, Record<string, string>> = {
     "privacy.title": "Onde escoita, fala e pensa",
     "privacy.voice": "Fala",
     "privacy.wake": "A palabra de activación sempre escoita neste dispositivo: non se envía nada antes de oíla.",
+    "shell.all": "Toda a configuración",
+    "shell.back": "Atrás",
+    "shell.panel": "Panel de control",
+    "shell.settings": "Configuración",
+    "shell.setup": "Configuración",
   },
   "eu": {
     "act.by.converse": "Elkarrizketa batean: {skill}",
@@ -377,6 +427,11 @@ export const CHIP_WORDS: Record<string, Record<string, string>> = {
     "privacy.title": "Non entzuten, hitz egiten eta pentsatzen duen",
     "privacy.voice": "Hitz egiten du",
     "privacy.wake": "Esnatze-hitzak beti gailu honetan entzuten du – ez da ezer bidaltzen entzun arte.",
+    "shell.all": "Ezarpen guztiak",
+    "shell.back": "Atzera",
+    "shell.panel": "Kontrol-panela",
+    "shell.settings": "Ezarpenak",
+    "shell.setup": "Konfigurazioa",
   },
   "it": {
     "act.by.converse": "In una conversazione: {skill}",
@@ -411,6 +466,11 @@ export const CHIP_WORDS: Record<string, Record<string, string>> = {
     "privacy.title": "Dove ascolta, parla e pensa",
     "privacy.voice": "Parla",
     "privacy.wake": "La parola di attivazione ascolta sempre su questo dispositivo: nulla viene inviato prima che venga sentita.",
+    "shell.all": "Tutte le impostazioni",
+    "shell.back": "Indietro",
+    "shell.panel": "Pannello di controllo",
+    "shell.settings": "Impostazioni",
+    "shell.setup": "Configurazione",
   },
   "pt-br": {
     "act.by.converse": "Em uma conversa: {skill}",
@@ -445,6 +505,11 @@ export const CHIP_WORDS: Record<string, Record<string, string>> = {
     "privacy.title": "Onde ouve, fala e pensa",
     "privacy.voice": "Fala",
     "privacy.wake": "A palavra de ativação sempre escuta neste dispositivo – nada é enviado antes de ela ser ouvida.",
+    "shell.all": "Todas as configurações",
+    "shell.back": "Voltar",
+    "shell.panel": "Painel de controle",
+    "shell.settings": "Configurações",
+    "shell.setup": "Configuração",
   },
   "pt-pt": {
     "act.by.converse": "Numa conversa: {skill}",
@@ -479,5 +544,10 @@ export const CHIP_WORDS: Record<string, Record<string, string>> = {
     "privacy.title": "Onde ouve, fala e pensa",
     "privacy.voice": "Fala",
     "privacy.wake": "A palavra de ativação ouve sempre neste dispositivo – nada é enviado antes de ser ouvida.",
+    "shell.all": "Todas as definições",
+    "shell.back": "Voltar",
+    "shell.panel": "Painel de controlo",
+    "shell.settings": "Definições",
+    "shell.setup": "Configuração",
   },
 };

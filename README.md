@@ -338,6 +338,7 @@ or the standalone page takes it from its address (#13).
 ```
 ?corners=activity,listen                          two live chips
 activity,listen,settings                          … and ⚙, where a control panel is reached
+listen>page:emkay-where,activity                  a tap on the listening chip opens a panel page
 [{"name": "activity"}, {"name": "page:privacy", "slot": "top-right", "icon": "/logo.svg", "label": "Privacy"}]
 ```
 
@@ -345,12 +346,13 @@ activity,listen,settings                          … and ⚙, where a control p
 |---|---|
 | `listen` | Where it hears, speaks and thinks (top right): eyes in a phone (this device), a house (your home: a house over HiveMind, Home Assistant, your own server), a cloud in amber (elsewhere). Faint at rest; while it listens or speaks it opens with where that goes. Local only (ovos-PHAL-plugin-netpolicy: `ovos.local_only.*`) is a green shield. A tap shows the three lines. |
 | `activity` | "What happened?" (top left): after a question, what was heard and a mark for how it went (✓, ?, ✗). A tap lists the last questions: who answered and what was said. |
-| `settings`, `menu`, `page:<id>`, `pages:<a>+<b>` | Buttons to ⚙, the control panel's menu or its pages – with the settings shell (`createSettings(…).corners(spec)`), which reaches a panel. The standalone page has none, so there they are left out. |
+| `settings`, `menu`, `page:<id>`, `pages:<a>+<b>` | Buttons to ⚙, the control panel's menu or its pages – with the settings shell (`createSettings(…).corners(spec)`), which reaches a panel. The standalone page reaches one with `&panel=` (a device's `/panel/`); without it they are left out. |
 | your own | A chip: `registerCorner('name', (ctx) => ({el, slot}))`; `ctx` has the words, the bus (`onBus`, `sendBus`) and `openPage`. A button: any name with an `open`. |
 
 Each takes a place of its own (`activity@bottom-left`, or `slot` in a list), a button its own picture and name
 (`icon`, `label`), and anything an `id`. `open` says what a tap opens instead – `settings`, `menu`, `page:<id>`, or,
-from code, a function – so the listening chip can open a distribution's own privacy page. The chips' words come in
+from code, a function – so the listening chip can open a distribution's own privacy page; in the short spec it is
+`name>open` (`listen>page:emkay-where@top-right`). A page opened from a corner is titled as the page is and has only ×. The chips' words come in
 14 languages (`&lang=`), or the host's own (`t`); `mountCorners(…).render()` draws them again in a new language.
 
 Emkay's corners are made this way too: `activity` opening Emkay's own What happened?, `listen` its privacy page and
@@ -386,6 +388,7 @@ Settings come from the address:
 | `&captions=0` | Hide the spoken-line captions. |
 | `&corners=listen,activity` | The corners (below). A place of its own: `activity@bottom-left`. |
 | `&hear=house&voice=house&think=house` | Where the chips say things go: `device`, `house`, `ha`, `public`, `own:<host>`, `server:<host>`. Default: where the bus is. |
+| `&panel=/panel/` | A control panel (its `/panel/api`) for the corners' ⚙, menu and pages, drawn on the screen with the settings shell. |
 | `&lang=da-DK` | The chips' language. Default: the browser's. |
 
 In your own page:

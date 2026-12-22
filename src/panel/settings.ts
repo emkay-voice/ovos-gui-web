@@ -15,7 +15,7 @@ import { type PanelClient, type PanelNavPage, type PanelBlock } from './client';
 import { labelKey, type DrawOptions, type DrawnPage } from './draw';
 import { drawPanelMenu, drawPinnedMenu, openPanelPage, type TileLook } from './menu';
 import type { PageHost } from './pagehost';
-import { mountCorners, type CornerItem } from '../corners';
+import { mountCorners, type CornerItem, type MountCornersOptions } from '../corners';
 
 /** The shell's words; a host gives its own (in its language). */
 export interface SettingsWords {
@@ -140,8 +140,11 @@ export interface Settings {
   open(): Promise<boolean>;
   /** The panel's whole menu. False when it can't be read. */
   menu(): Promise<boolean>;
-  /** Pages (or parts of them) one under the other on one page; `extra`, the host's own, under them. */
-  show(id: string, title: string, parts: PagePart[], extra?: HTMLElement | null, closed?: () => void): Promise<void>;
+  /**
+   * Pages (or parts of them) one under the other on one page; `extra`, the host's own, under them. ‹ goes to ⚙,
+   * unless `back` is null (a page opened from a corner: only ×).
+   */
+  show(id: string, title: string, parts: PagePart[], extra?: HTMLElement | null, closed?: () => void, back?: (() => void) | null): Promise<void>;
   /** A page of the menu: drawn, or – not a described page – the host's frame. `back` for ‹. */
   page(p: PanelNavPage, back?: () => void): Promise<void>;
   /** The panel's Setup guide on one page, its steps in the order the panel gives (/api/setup/guide): the panel's
@@ -159,7 +162,7 @@ export interface Settings {
    * string ("activity,listen,settings") or a list of {name, slot, icon, label} – places the chips and the buttons
    * together (corners/), as a distribution says it in its configuration.
    */
-  corners(spec: string | CornerItem[]): () => void;
+  corners(spec: string | CornerItem[], options?: Omit<MountCornersOptions, 'open'>): () => void;
 }
 
 /** The browser's offer to install, kept from when it came (it comes once, early). */
@@ -290,8 +293,9 @@ export function createSettings(display: PageHost, opts: SettingsOptions): Settin
     return true;
   }
 
-  async function show(id: string, title: string, parts: PagePart[], extra: HTMLElement | null = null, closed?: () => void) {
-    if (parts.length && lock.locked && !(await opened(id, title, () => void show(id, title, parts, extra, closed)))) return;
+  async function show(id: string, title: string, parts: PagePart[], extra: HTMLElement | null = null, closed?: () => void,
+    back: (() => void) | null = toSettings) {
+    if (parts.length && lock.locked && !(await opened(id, title, () => void show(id, title, parts, extra, closed, back), back))) return;
     const box = document.createElement('div');
     box.className = 'cp-pages';
     stop();
@@ -306,9 +310,20 @@ export function createSettings(display: PageHost, opts: SettingsOptions): Settin
       box.append(d.el);
     }
     if (extra) box.append(extra);
+    // no title given: the first page's own, in its words (and not twice) – or its name in the panel's menu
+    if (!title) {
+      const h = box.querySelector('h1');
+      title = h?.textContent ?? '';
+      h?.remove();
+    }
+    if (!title && parts[0]) {
+      const [nav, strings] = await Promise.all([opts.panel.nav().catch(() => null), opts.panel.strings(opts.lang()).catch(() => ({}) as Record<string, string>)]);
+      const p = nav?.pages.find((x) => x.id === parts[0].id);
+      title = (p?.key && strings[p.key]) || p?.label || '';
+    }
     const w = words();
     display.showPage(box, {
-      id, title, closeLabel: w.close, backLabel: w.back, onBack: toSettings,
+      id, title, closeLabel: w.close, ...(back ? { backLabel: w.back, onBack: back } : {}),
       onClose: () => {
         stop();
         closed?.();
@@ -415,16 +430,17 @@ export function createSettings(display: PageHost, opts: SettingsOptions): Settin
     const m = /^pages?:(.+)$/.exec(open);
     if (m) {
       const ids = m[1].split(/[,+]/).map((x) => x.trim()).filter(Boolean);
-      return () => void show(`corner:${ids.join(',')}`, title, ids.map((id) => ({ id })));
+      // from a corner: its own page, × only; titled as the page is when the spec gives no title (show)
+      return () => void show(`corner:${ids.join(',')}`, title, ids.map((id) => ({ id })), null, undefined, null);
     }
     console.warn('[gui-web] a corner opens', open, '– not something the shell knows');
     return null;
   }
   const open_ = open;
 
-  function corners(spec: string | CornerItem[]): () => void {
+  function corners(spec: string | CornerItem[], options: Omit<MountCornersOptions, 'open'> = {}): () => void {
     // the corners' words: chips and buttons together, the buttons to ⚙, the menu and pages opened here
-    return mountCorners(display, spec, { lang: opts.lang(), open: (name, title) => opener(name, title || name) });
+    return mountCorners(display, spec, { lang: opts.lang(), ...options, open: (name, title) => opener(name, title) });
   }
 
 
