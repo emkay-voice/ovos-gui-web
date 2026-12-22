@@ -82,6 +82,9 @@ export interface PanelJob {
   /** Ask with ?since=next for the lines after these. */
   next: number;
   restart_hint?: boolean;
+  /** What to say about it instead of "Installing …" or "could not be installed": a host's own installer that has
+   * to wait for someone's yes says so here, and who said no. */
+  note?: string;
 }
 
 /** What installing a package would change here (POST /api/plugins/check), or why the panel could not say. */

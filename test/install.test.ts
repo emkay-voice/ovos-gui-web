@@ -82,6 +82,33 @@ describe('installing one package', () => {
     expect(here.install).not.toHaveBeenCalled();
   });
 
+  it('waits for a yes elsewhere, saying so, and stops asking when it is closed', async () => {
+    const { display, shown } = host();
+    let state: Partial<PanelJob> = { state: 'running', note: 'The house is asked' };
+    const answer = () => Promise.resolve({ id: 'a1', lines: [], next: 0, ...state } as PanelJob);
+    const inst = installer({ install: vi.fn(answer), job: vi.fn(answer) });
+    void installPackage(display, { info, every: 1, targets: [target('house', inst, { action: 'Ask the house' })] });
+    await flush();
+    const page = shown[0].el;
+    const said = () => page.querySelector('.cp-msg')!.textContent;
+    button(page, 'Ask the house')!.click();
+    await wait(() => said() === 'The house is asked');
+    state = { state: 'running' };
+    await wait(() => said() === 'Installing Ludo …');
+    expect(said()).toBe('Installing Ludo …');
+    state = { state: 'failed', note: 'The house said no' };
+    await wait(() => said() === 'The house said no');
+    expect(said()).toBe('The house said no');
+    state = { state: 'running', note: 'The house is asked' };
+    button(page, 'Try again')!.click();
+    await wait(() => said() === 'The house is asked');
+    shown[0].onClose!();
+    await new Promise((r) => setTimeout(r, 10));
+    const asked = (inst.job as ReturnType<typeof vi.fn>).mock.calls.length;
+    await new Promise((r) => setTimeout(r, 20));
+    expect((inst.job as ReturnType<typeof vi.fn>).mock.calls.length).toBe(asked);
+  });
+
   it('a place it does not work is greyed out, and already installed shows no button', async () => {
     const { display, shown } = host();
     const here = installer({ installed: vi.fn(() => Promise.resolve(true)) });

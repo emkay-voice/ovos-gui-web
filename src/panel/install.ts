@@ -30,6 +30,8 @@ export interface InstallTarget {
   /** A line under it ("Only in this browser", "Every Emkay in the house"). */
   hint?: string;
   panel: PanelClient;
+  /** The button's words when this one is chosen ("Ask the house"), instead of Install. */
+  action?: string;
   /** It can't go here (it doesn't work there): shown greyed out with this line. */
   unavailable?: string;
   /** Can changes be made there now (the token is there)? Without it, the install is tried and a refusal unlocks. */
@@ -162,6 +164,7 @@ export function installPackage(display: Pick<PageHost, 'showPage' | 'closePage'>
   page.append(card);
 
   let busy = false;
+  let closed = false;
   let finished: InstallTarget | null = null;
   const tell = (text: string, bad = false) => {
     note.textContent = text;
@@ -174,7 +177,7 @@ export function installPackage(display: Pick<PageHost, 'showPage' | 'closePage'>
     const here = chosen ? known.get(chosen.id) : null;
     ask.hidden = true;
     go.hidden = !chosen || here === true;
-    go.textContent = w.install;
+    go.textContent = chosen?.action || w.install;
     go.disabled = !chosen?.panel.installer;
     later.textContent = here === true ? w.close : w.notNow;
     say.hidden = here !== true;
@@ -248,7 +251,7 @@ export function installPackage(display: Pick<PageHost, 'showPage' | 'closePage'>
         if (e instanceof PanelError && e.locked && t.unlock && (await t.unlock())) job = await inst.install(info.package);
         else throw e;
       }
-      tell(fill(w.running));
+      tell(job.note || fill(w.running));
       bar.hidden = false;
       bar.removeAttribute('value');
       const lines = [...(job.lines ?? [])];
@@ -256,12 +259,14 @@ export function installPackage(display: Pick<PageHost, 'showPage' | 'closePage'>
       log.hidden = !lines.length;
       while (job.state === 'running') {
         await sleep(opts.every ?? 1000);
+        if (closed && job.note) return;   // it waits for someone's yes, maybe for hours: nobody is looking here
         job = await inst.job(job.id, job.next ?? lines.length);
         if (job.lines?.length) {
           lines.push(...job.lines);
           pre.textContent = lines.join('\n');
           log.hidden = false;
         }
+        if (job.state === 'running') tell(job.note || fill(w.running));
       }
       bar.hidden = true;
       if (job.state === 'done' && !job.returncode) {
@@ -272,7 +277,7 @@ export function installPackage(display: Pick<PageHost, 'showPage' | 'closePage'>
         later.textContent = w.close;
         opts.onInstalled?.(t, job);
       } else {
-        tell(fill(w.failed), true);
+        tell(job.note || fill(w.failed), true);
         go.textContent = w.again;
         go.hidden = false;
       }
@@ -298,6 +303,7 @@ export function installPackage(display: Pick<PageHost, 'showPage' | 'closePage'>
     display.showPage(page, {
       id: `install:${info.package}`, title: w.title, closeLabel: w.close,
       onClose: () => {
+        closed = true;
         opts.onClose?.();
         resolve(finished);
       },
