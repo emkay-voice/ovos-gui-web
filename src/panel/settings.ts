@@ -103,6 +103,9 @@ export interface SettingsOptions {
   allImage?: string;
   /** The whole panel's row (webui.screen.frame_pages "one"): the host's picture for it; default allImage. */
   panelImage?: string;
+  /** Pages left out of the whole menu: the host has them under a tile of its own. The panel itself (its last row,
+   * frame_pages "one") still has them all. */
+  leaveOut?: (page: PanelNavPage) => boolean;
   /** Tiles of the host's own after the pinned ones (a developers' corner when it is on). */
   extraTiles?: () => { label: string; image?: string; open: () => void }[];
   /**
@@ -221,6 +224,15 @@ export function createSettings(display: PageHost, opts: SettingsOptions): Settin
     onUnlock: lock.unlock,
     lockedWords: lock.words,
   });
+
+  /** What the host lent ⚙ (around) goes back when ⚙ goes – also when ⚙ is drawn anew or its code page takes its place:
+   * a page with the same id, so the screen doesn't call that a close. */
+  let giveBack: (() => void) | null = null;
+  const leave = () => {
+    const back = giveBack;
+    giveBack = null;
+    back?.();
+  };
 
   // ‹ from a ⚙ tile's page or the whole menu: ⚙ again, in their place (the face stays at the side)
   const toSettings = () => void open();
@@ -379,7 +391,7 @@ export function createSettings(display: PageHost, opts: SettingsOptions): Settin
       ? { label: w0.panel, image: opts.panelImage ?? opts.allImage, onOpen: () => void frame('', w0.panel, () => void menu()) }
       : undefined;
     const el = await drawPanelMenu(opts.panel, {
-      lang: opts.lang(), favourites: false, wholePanel, onOpen: (p) => void page(p, () => void menu()),
+      lang: opts.lang(), favourites: false, wholePanel, leaveOut: opts.leaveOut, onOpen: (p) => void page(p, () => void menu()),
     }).catch((e) => {
       console.warn('[gui-web] panel menu', e);
       return null;
@@ -391,6 +403,7 @@ export function createSettings(display: PageHost, opts: SettingsOptions): Settin
   }
 
   async function open(): Promise<boolean> {
+    leave();
     // locked, the panel can't be read: the code first, with what is never locked under it
     if (lock.locked && lock.tryCode && !(await opened('settings', words().settings, () => void open(), null, opts.openTiles?.() ?? []))) return true;
     stop();
@@ -416,9 +429,11 @@ export function createSettings(display: PageHost, opts: SettingsOptions): Settin
     hostTiles(grid, opts.extraTiles?.() ?? []);
     const box = document.createElement('div');
     box.className = 'cp-pages cp-settings';
+    leave(); // opened twice at once: the first one's
     const around = opts.around?.() ?? {};
+    giveBack = around.closed ?? null;
     box.append(...(around.top ?? []), el, ...(around.bottom ?? []));
-    display.showPage(box, { id: 'settings', title: w.settings, closeLabel: w.close, onClose: () => around.closed?.() });
+    display.showPage(box, { id: 'settings', title: w.settings, closeLabel: w.close, onClose: leave });
     return true;
   }
 

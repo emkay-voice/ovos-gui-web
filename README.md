@@ -319,6 +319,8 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   – instead of going to the host's `openFrame`.
 - **Part of a page**: `only(block, index)` draws only some of a page's blocks – one part of a long page in a simple
   menu, with the whole page in the panel's own menu. `labelKey(block.heading)` reads a block's heading.
+- **A front of the host's own**: `leaveOut(page)` keeps pages the host has under a tile of its own out of the whole
+  menu. What `around` lends ⚙ goes back (`closed`) whenever ⚙ goes – closed, drawn anew, or its code page in its place.
 - **Install one package**: `installPackage(display, {info, targets})` is a store's "Get" on one page – the
   package's name, text, picture and example sentences (`info`, from the host), and one Install button. With more
   than one `targets` (this device, a house it belongs to: each its own panel client and lock), it asks where; a
