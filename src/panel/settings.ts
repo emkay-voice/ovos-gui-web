@@ -128,6 +128,12 @@ export interface SettingsOptions {
   panelImage?: string;
   /** Tiles of the host's own after the pinned ones (a developers' corner when it is on). */
   extraTiles?: () => { label: string; image?: string; open: () => void }[];
+  /**
+   * What can be changed even while the settings are locked (the screen, the sound, where it listens): tiles under
+   * the code on ⚙, so a locked ⚙ is never empty. ⚙ asks for the code first, as the panel's menu and pages do – the
+   * panel can't be read while it is locked.
+   */
+  openTiles?: () => { label: string; image?: string; open: () => void }[];
   /** Elements of the host's own above and below ⚙'s tiles (a lock bar, a storage line); `closed` when ⚙ closes. */
   around?: () => { top?: HTMLElement[]; bottom?: HTMLElement[]; closed?: () => void };
   /** Called before ⚙ is drawn: the host brings its tiles' looks up to date. */
@@ -241,7 +247,21 @@ export function createSettings(display: PageHost, opts: SettingsOptions): Settin
 
   /** Locked: a page asking for the code, in the pages' look, where the page would be; `go` once it is right.
    * Without the host's `tryCode`, its own `allow` asks. True when the page may be drawn now. */
-  async function opened(id: string, title: string, go: () => void, back: (() => void) | null = toSettings): Promise<boolean> {
+  /** Tiles of the host's own (extraTiles, openTiles) as buttons in a grid. */
+  function hostTiles(grid: Element | null, tiles: { label: string; image?: string; open: () => void }[]): void {
+    for (const extra of tiles) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cp-tile';
+      if (extra.image) b.append(Object.assign(document.createElement('img'), { className: 'cp-img', alt: '', src: extra.image }));
+      b.append(Object.assign(document.createElement('span'), { className: 'cp-name', textContent: extra.label }));
+      b.addEventListener('click', () => extra.open());
+      grid?.append(b);
+    }
+  }
+
+  async function opened(id: string, title: string, go: () => void, back: (() => void) | null = toSettings,
+    tiles: { label: string; image?: string; open: () => void }[] = []): Promise<boolean> {
     if (lock.locked && lock.tryCode) {
       await lock.ready?.();
       if (!lock.locked()) return true;
@@ -277,6 +297,13 @@ export function createSettings(display: PageHost, opts: SettingsOptions): Settin
         go();
       });
       page.append(form);
+      // what is never locked, under the code (⚙ locked)
+      if (tiles.length) {
+        const grid = document.createElement('div');
+        grid.className = 'cp-tiles cp-open-tiles';
+        hostTiles(grid, tiles);
+        page.append(grid);
+      }
       const words_ = words();
       display.showPage(page, { id, title, closeLabel: words_.close, backLabel: words_.back, ...(back ? { onBack: back } : {}) });
       setTimeout(() => input.focus(), 50);
@@ -372,6 +399,8 @@ export function createSettings(display: PageHost, opts: SettingsOptions): Settin
   }
 
   async function open(): Promise<boolean> {
+    // locked, the panel can't be read: the code first, with what is never locked under it
+    if (lock.locked && lock.tryCode && !(await opened('settings', words().settings, () => void open(), null, opts.openTiles?.() ?? []))) return true;
     stop();
     opts.beforeOpen?.();
     const w = words();
@@ -392,15 +421,7 @@ export function createSettings(display: PageHost, opts: SettingsOptions): Settin
     });
     if (!el) return false;
     const grid = el.querySelector('.cp-tiles');
-    for (const extra of opts.extraTiles?.() ?? []) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'cp-tile';
-      if (extra.image) b.append(Object.assign(document.createElement('img'), { className: 'cp-img', alt: '', src: extra.image }));
-      b.append(Object.assign(document.createElement('span'), { className: 'cp-name', textContent: extra.label }));
-      b.addEventListener('click', () => extra.open());
-      grid?.append(b);
-    }
+    hostTiles(grid, opts.extraTiles?.() ?? []);
     const box = document.createElement('div');
     box.className = 'cp-pages cp-settings';
     const around = opts.around?.() ?? {};

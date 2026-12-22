@@ -212,6 +212,34 @@ describe('the settings shell', () => {
     await s.show('backup', 'Backup', [], document.createElement('div'));
     expect(shown.at(-1)!.el.classList.contains('cp-code')).toBe(false);
   });
+  it('locked: ⚙ asks for the code, with what is never locked under it, then draws ⚙', async () => {
+    let locked = true;
+    const screenOpened = vi.fn();
+    const { s, shown } = setup({
+      lock: {
+        locked: () => locked,
+        tryCode: (code) => { locked = code !== '1234'; return Promise.resolve(!locked); },
+        codeWords: () => ({ title: 'Indstillingerne er låst' }),
+      },
+      openTiles: () => [{ label: 'Skærm', open: screenOpened }],
+    });
+    expect(await s.open()).toBe(true);
+    let page = shown.at(-1)!;
+    expect(page.id).toBe('settings');
+    expect(page.el.querySelector('.cp-code h2')!.textContent).toContain('Indstillingerne er låst');
+    const tile = page.el.querySelector('.cp-open-tiles .cp-tile') as HTMLButtonElement;
+    expect(tile.textContent).toBe('Skærm');
+    tile.click();
+    expect(screenOpened).toHaveBeenCalled();
+    const form = page.el.querySelector('form')!;
+    (form.querySelector('input[type=password]') as HTMLInputElement).value = '1234';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    await flush();
+    page = shown.at(-1)!;
+    expect(page.el.querySelector('.cp-code')).toBeNull();
+    expect(page.el.querySelector('.cp-tiles')).not.toBeNull();
+  });
   it('the Setup guide: the panel’s own steps from its Setup page, a distribution’s as their pages, in order', async () => {
     const setupBlocks = [
       { type: 'text', ref: 'b0', text: 'x.token', heading: 'setup.d.token' },

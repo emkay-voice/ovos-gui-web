@@ -289,6 +289,9 @@ const menu = await drawPanelMenu(panel, { lang: 'da-DK', onOpen: async (p) => {
   (`ovos.screen.settings.get` / `.set`) and keeps the settings in
   the browser on the device, or a host keeps them (`DisplayOptions.screen`). Without a host's, the screen also does
   the night itself: the face sleeps between the two times once nothing has happened for ten minutes.
+- **Locked**: where the panel can't be read without the code, ⚙ asks for it first, as the menu and the pages do – in
+  the pages' look – with the host's `openTiles` (what is never locked: the screen, the sound) under it, so a locked ⚙ is
+  never just a lock.
 - **Corners as data** (`settings.corners(spec)`): the corners' spec (see [Corners](#corners)) –
   `"activity,listen,settings"` or a list of `{name, slot, icon, label}` – places the live chips and the buttons to ⚙,
   the menu and panel pages together. The older form, `{"slot": "top-right", "open": "settings", "icon": "⚙"}`, still
