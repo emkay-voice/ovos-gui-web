@@ -8,7 +8,7 @@ HTMLCanvasElement.prototype.getContext = (() => new Proxy({}, { get: (_t, k) => 
 const { mount } = await import('../src/display');
 
 /** A server that welcomes the client and shows one page; `status` sends it bus status frames. */
-async function shown(template: string, data: Record<string, unknown>) {
+async function shown(template: string, data: Record<string, unknown>, before: Record<string, unknown>[] = []) {
   let push = (_: string) => {};
   const t = {
     onMessage: (_: string) => {},
@@ -21,6 +21,7 @@ async function shown(template: string, data: Record<string, unknown>) {
         push = (m) => t.onMessage(m);
         setTimeout(() => {
           t.onMessage(JSON.stringify({ type: 'welcome', protocol: 'ovos-gui', version: 1, session_id: 'default', server: 'test' }));
+          for (const f of before) t.onMessage(JSON.stringify({ session_id: 'default', ...f }));
           t.onMessage(JSON.stringify({ type: 'template', skill_id: 'a.skill', template, data, session_id: 'default', index: 0, page_count: 1 }));
         }, 0);
       }
@@ -41,6 +42,24 @@ describe('the face’s speech bubble over a page that leaves room for it', () =>
     status('ovos.utterance.speak', { utterance: 'A red 2 by 4 brick, element 300121.' });
     status('ovos.audio.output.started');
     expect(bubble()).toBe('A red 2 by 4 brick, element 300121.');
+  });
+
+  it('shows the line said just before the framed picture came up (a skill that speaks first, as Bricks)', async () => {
+    const { bubble } = await shown('SYSTEM_image', { image: 'https://x/brick.png', frame: true }, [
+      { type: 'status', event_name: 'ovos.utterance.speak', data: { utterance: 'A red 2 by 4 brick.' } },
+      { type: 'status', event_name: 'ovos.audio.output.started', data: {} },
+    ]);
+    expect(bubble()).toBe('A red 2 by 4 brick.');
+  });
+
+  it('not a line from long ago', async () => {
+    const { bubble } = await shown('SYSTEM_image', { image: 'https://x/brick.png', frame: true }, [
+      { type: 'status', event_name: 'ovos.utterance.speak', data: { utterance: 'Something else.' } },
+      { type: 'status', event_name: 'ovos.audio.output.started', data: {} },
+      { type: 'status', event_name: 'ovos.audio.output.ended', data: {} },
+      { type: 'status', event_name: 'recognizer_loop:record_begin', data: {} },
+    ]);
+    expect(bubble()).toBe('');
   });
 
   it('says nothing over a picture that fills the page – only questions', async () => {
