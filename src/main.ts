@@ -173,7 +173,8 @@ function start() {
     speech: (params.get('speech') as 'off' | 'long' | 'always' | null) ?? (bus || legacy ? 'long' : 'always'),
     onTalk: talk,
     onFault: say,
-    onSent: (f) => toast(`Sent ${String(f.event ?? f.type)} ${JSON.stringify(f.data ?? {})}`),
+    // what a tap sent, as a note: for the demo only – on a real screen (a bus) it is noise
+    onSent: bus || legacy ? undefined : (f) => toast(`Sent ${String(f.event ?? f.type)} ${JSON.stringify(f.data ?? {})}`),
     transport: () =>
       legacy
         ? legacyOverNetwork(legacy, { sessionId, sends: cornerSends(params.get('corners')) })
