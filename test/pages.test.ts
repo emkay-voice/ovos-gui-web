@@ -64,6 +64,19 @@ describe('pages as data (ovos-page/1)', () => {
     expect(el.querySelector('.gauge .muted')!.textContent).toBe('lader · 214 km');
   });
 
+  it('draws the page tabs as one row of pills, the current one lit (style tabs)', () => {
+    const page = { format: 'ovos-page/1', children: [{ type: 'list', style: 'tabs', each: '{{tabs}}',
+      item: { title: '{{.name}}', on: '{{.current}}', event: 'go', data: { index: '{{.index}}' } } }] };
+    const sent: unknown[] = [];
+    const el = renderPage(checkPage(page), { tabs: [{ index: 0, name: '📌 Køkken', current: true },
+      { index: 1, name: 'Lige nu', current: false }, { index: 2, name: 'Mere ▾', current: false }] },
+      { ...ctx, send: (e: string, d: unknown) => sent.push([e, d]) });
+    expect(el.querySelector('ul')!.className).toBe('p-tabs');
+    expect([...el.querySelectorAll('li')].map((li) => li.className)).toEqual(['tap on', 'tap', 'tap']);
+    (el.querySelectorAll('li')[2] as HTMLElement).click();
+    expect(sent).toEqual([['go', { index: 2 }]]);
+  });
+
   it('comes in the data as SYSTEM_page, and refuses what is not a page', () => {
     faults = [];
     const el = render('SYSTEM_page', { page: forecast, location: 'Here', temp: 1, days: [] }, ctx, 'a.skill')!;

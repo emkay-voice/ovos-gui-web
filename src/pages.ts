@@ -110,7 +110,8 @@ const BLOCKS: Record<string, Block> = {
     const each = bind(n.each, s);
     const items = Array.isArray(each) ? each : [];
     const item = (n.item ?? {}) as Json;
-    const cls = n.style === 'tiles' ? 'forecast' : n.style === 'grid' ? 'p-grid' : n.style === 'gauges' ? 'p-gauges' : 'p-list';
+    const cls = n.style === 'tiles' ? 'forecast' : n.style === 'grid' ? 'p-grid' : n.style === 'gauges' ? 'p-gauges'
+      : n.style === 'tabs' ? 'p-tabs' : 'p-list';
     return h(
       'ul',
       { class: cls },

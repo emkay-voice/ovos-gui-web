@@ -9,7 +9,7 @@ export const VERSION = 1;
 export const PORT = 18182;
 export const PATH = '/gui1';
 export const DEFAULT_SESSION = 'default';
-export const CLIENT_NAME = 'ovos-gui-web/0.2.0a83';
+export const CLIENT_NAME = 'ovos-gui-web/0.2.0a84';
 
 export type Json = Record<string, unknown>;
 
