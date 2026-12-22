@@ -23,10 +23,10 @@ const recording = readFileSync('test/fixtures/legacy_templates_show_all.jsonl', 
   .filter(Boolean)
   .map((l) => JSON.parse(l));
 
-async function bridged() {
+async function bridged(sends?: string[]) {
   const gui = new FakeChannel(),
     core = new FakeChannel();
-  const bridge = new LegacyBridge(gui, core, { settleMs: 0 });
+  const bridge = new LegacyBridge(gui, core, { settleMs: 0, sends });
   const frames: Json[] = [];
   bridge.onMessage = (t) => frames.push(JSON.parse(t));
   await bridge.open();
@@ -74,6 +74,16 @@ describe('LegacyBridge', () => {
     expect(types).toEqual(['welcome', 'snapshot', 'template', 'activated', 'session_update']);
     expect(frames[2]).toMatchObject({ template: 'SYSTEM_text', data: { text: 'one', title: 'T' }, index: 0, page_count: 1 });
     expect(frames[4]).toMatchObject({ data: { text: 'two', title: 'T' } });
+  });
+
+  it('says on the core bus only what the distribution’s buttons name (sends), besides the screen’s own answers', async () => {
+    const { core, bridge } = await bridged(['ovos.homepanel.show']);
+    bridge.send(JSON.stringify({ type: 'bus', msg_type: 'ovos.homepanel.show', data: {} }));
+    bridge.send(JSON.stringify({ type: 'bus', msg_type: 'ovos.skills.shutdown', data: {} }));
+    expect(core.sent.map((m) => m.type)).toEqual(['ovos.homepanel.show']);
+    const bare = await bridged();
+    bare.bridge.send(JSON.stringify({ type: 'bus', msg_type: 'ovos.homepanel.show', data: {} }));
+    expect(bare.core.sent).toHaveLength(0);
   });
 
   it('forwards the status topics the face follows from the core bus', async () => {
