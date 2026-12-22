@@ -211,6 +211,28 @@ describe('corners as data', () => {
     expect(bare.root.querySelectorAll('.gui-chip')).toHaveLength(1);
   });
 
+  it('has a button say something on the bus (send:), also from a list as JSON in the address', () => {
+    expect(parseCorners('home>send:ovos.homepanel.show@bottom-left')).toEqual([
+      { name: 'home', open: 'send:ovos.homepanel.show', slot: 'bottom-left' },
+    ]);
+    const json = JSON.stringify([{ name: 'home', slot: 'bottom-left', icon: '⌂', label: 'The house’s buttons', open: 'send:ovos.homepanel.show' }, { name: 'activity' }]);
+    expect(parseCorners(json)).toEqual([
+      { name: 'home', slot: 'bottom-left', icon: '⌂', label: 'The house’s buttons', open: 'send:ovos.homepanel.show' }, { name: 'activity' },
+    ]);
+    expect(parseCorners('[not json')).toEqual([]);
+    const { root, display, sent } = fakeDisplay();
+    mountCorners(display, json, { lang: 'en' });
+    const home = root.querySelector('.slot-bottom-left .shell-icon') as HTMLElement;
+    expect(home.getAttribute('aria-label')).toBe('The house’s buttons');
+    expect(home.textContent).toBe('⌂');
+    home.click();
+    expect(sent).toEqual([{ type: 'ovos.homepanel.show', data: {} }]);
+    // only a message type, nothing else in it
+    const odd = fakeDisplay();
+    mountCorners(odd.display, 'x>send:a b');
+    expect(odd.root.querySelectorAll('.shell-icon')).toHaveLength(0);
+  });
+
   it('takes a distribution’s list, with its own picture and name', () => {
     expect(parseCorners([{ name: 'menu', slot: 'bottom-right', icon: '/logo.svg', label: 'Panel' }, { name: 'listen', slot: 'nowhere' as never }, { name: '' }])).toEqual([
       { name: 'menu', slot: 'bottom-right', icon: '/logo.svg', label: 'Panel' }, { name: 'listen' },

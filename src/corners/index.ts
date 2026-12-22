@@ -5,6 +5,8 @@
  *   ?corners=activity,listen,settings
  *   ?corners=activity@bottom-left,listen        something in another place
  *   ?corners=listen>page:emkay-where,activity   what a tap opens (with a control panel: &panel=)
+ *   ?corners=home>send:ovos.homepanel.show@bottom-left   a button that says something on the bus
+ *   ?corners=[{"name":"home","icon":"⌂","label":"…","open":"send:…"}]   the list, as JSON in the address
  *   &hear=house&voice=house&think=house         where things go, when the screen can't see it on the bus
  *
  * or the same as a list, with a picture and a name of the distribution's own:
@@ -21,8 +23,8 @@
  *   pages:<a>+<b>  panel pages one under the other            ┘
  *   <name>       a host's or a pack's own chip (registerCorner) – or, with `open`, a button of the distribution's own
  *
- * Every item may also say what a tap opens (`open`: "settings", "menu", "page:<id>", or – from code – a function of
- * the host's own), so the listening chip can open a distribution's own privacy page, and an `id` for the element.
+ * Every item may also say what a tap opens (`open`: "settings", "menu", "page:<id>", "send:<message type>" – the
+ * message on the bus, so a skill shows its screen without a word – or, from code, a function of the host's own), so the listening chip can open a distribution's own privacy page, and an `id` for the element.
  * A chip's tap opens its own page on the screen (× closes it). The chips work wherever the speech is done – on this
  * device, in a house over HiveMind, or Home Assistant's voice – as long as what happens comes as the bus topics the
  * face follows. A service can also say where things go: `ovos.gui-web.where` {hear, voice, think} – the words partOf
@@ -89,7 +91,7 @@ export const cornerNames = (): string[] => [...MAKERS.keys()];
 export interface CornerItem {
   name: string;
   slot?: Slot;
-  /** What a tap opens: settings, menu, page:<id>, pages:<a>+<b> – or, from code, a function of the host's own. */
+  /** What a tap opens: settings, menu, page:<id>, pages:<a>+<b>, send:<message type> – or, from code, a function. */
   open?: string | (() => void);
   /** The element's id (a host's styles or tests find it by it). */
   id?: string;
@@ -105,6 +107,15 @@ export interface CornerItem {
  */
 export function parseCorners(spec: string | CornerItem[] | null | undefined): CornerItem[] {
   const slotOf = (at: unknown) => SLOTS.find((x) => x === String(at ?? '').trim());
+  // the list as JSON (an address can carry it, with the distribution's own pictures and names)
+  if (typeof spec === 'string' && spec.trim().startsWith('[')) {
+    try {
+      const list = JSON.parse(spec);
+      if (Array.isArray(list)) spec = list as CornerItem[];
+    } catch {
+      return [];
+    }
+  }
   if (Array.isArray(spec)) {
     return spec
       .filter((c) => c && typeof c.name === 'string' && c.name.trim())
@@ -169,8 +180,14 @@ export function mountCorners(display: CornerHost, spec: string | CornerItem[], o
   const removers: (() => void)[] = [];
   const renders: (() => void)[] = [];
   /** What an item's `open` says, as a function (null: nothing that can open it here). */
-  const opener = (open: CornerItem['open'], title: string) =>
-    typeof open === 'function' ? open : typeof open === 'string' ? o.open?.(open, title) ?? null : null;
+  const opener = (open: CornerItem['open'], title: string): (() => void) | null => {
+    if (typeof open === 'function') return open;
+    if (typeof open !== 'string') return null;
+    // send:<message type> – said on the bus as it is (a skill's own message: its screen comes up)
+    const send = /^send:([\w.:-]+)$/.exec(open);
+    if (send) return display.sendBus ? () => void ctx.sendBus(send[1], {}) : null;
+    return o.open?.(open, title) ?? null;
+  };
   for (const { name, slot, icon, label, open, id } of parseCorners(spec)) {
     const make = MAKERS.get(name);
     if (!make) {
