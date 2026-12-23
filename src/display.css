@@ -62,6 +62,9 @@
 .slot-top, .slot-bottom { left: 50%; transform: translateX(-50%); }
 .shell-icon { position: relative; width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 0; background: rgba(20, 27, 36, .85); color: var(--ink); font-family: inherit; font-size: 22px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
 .shell-icon img { width: 26px; height: 26px; }
+/* A finger needs more than the round button on a small screen (a Mark II's 4.3"): an unseen ring around it
+   is part of the button too, reaching the screen's edge. */
+.shell-icon::before { content: ''; position: absolute; inset: -18px; border-radius: 50%; }
 .shell-icon.badged::after { content: ''; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
 /* A screensaver keeps the places, faint, and they work at once (⌂ over the fish); a touch shows them fully,
    with the face, for a moment. */
