@@ -55,3 +55,10 @@ listens:
     does: 'draws the screen: the player''s title and artist'
   stop:
     does: takes the page off and lets the face rest
+  mycroft.gui.port:
+    does: where ovos-gui's socket for this screen is, the answer to mycroft.gui.connected (legacy GUI protocol)
+    data: '{port, gui_id}'
+  ovos.utterance.handle:
+    does: 'What happened?: a question begins, with what was heard'
+  ovos.utterance.speak:
+    does: 'What happened?: what was answered, by whom and how long it took'
