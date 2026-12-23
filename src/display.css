@@ -273,7 +273,12 @@ th { color: var(--muted); font-weight: 600; }
 .p-grid li .label { color: var(--muted); font-size: .9em; }
 /* a page's own tabs: one row of pills that never wraps – it scrolls sideways if it must (pages.ts) */
 .p-tabs { list-style: none; margin: 0; padding: 0 0 2px; width: 100%; display: flex; gap: 6px; flex-wrap: nowrap;
-  overflow-x: auto; scrollbar-width: none; }
+  overflow-x: auto; scrollbar-width: none;
+  /* never squeezed by a long page (a flex item that scrolls has no minimum height), and kept at the top while the
+     page scrolls under it */
+  flex-shrink: 0; position: sticky; z-index: 1; background: var(--bg, #000);
+  --edge: calc(var(--pad, 0px) + var(--gui1-inset-top, 0px));
+  top: calc(-1 * var(--edge)); margin-top: calc(-1 * var(--edge)); padding: var(--edge) 0 8px; }
 .p-tabs::-webkit-scrollbar { display: none; }
 .p-tabs li { flex: 0 0 auto; background: var(--card); border-radius: 999px; padding: 6px 11px; white-space: nowrap; font-size: .95em; }
 .p-tabs li strong { font-weight: 600; }
