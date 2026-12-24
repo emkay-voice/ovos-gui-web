@@ -10,7 +10,7 @@ const { CHIP_WORDS } = await import('../src/corners/words-table');
 const { chipWords, chipLang } = await import('../src/corners/words');
 const { summarize, Questions, createHappenedChip, happenedPage } = await import('../src/corners/happened');
 const { createListenChip, partOf, wherePage } = await import('../src/corners/listen');
-const { mountCorners, parseCorners, registerCorner } = await import('../src/corners');
+const { addressOf, mountCorners, parseCorners, registerCorner } = await import('../src/corners');
 
 class FakeChannel implements Channel {
   sent: Json[] = [];
@@ -209,6 +209,12 @@ describe('corners as data', () => {
     mountCorners(bare.display, 'activity,settings');
     expect(bare.root.querySelectorAll('.shell-icon')).toHaveLength(0);
     expect(bare.root.querySelectorAll('.gui-chip')).toHaveLength(1);
+  });
+
+  it('opens an address, with {here} as the screen\'s own', () => {
+    expect(addressOf('http://127.0.0.1/?back={here}', 'http://127.0.0.1:8099/?a=1&b=2'))
+      .toBe('http://127.0.0.1/?back=http%3A%2F%2F127.0.0.1%3A8099%2F%3Fa%3D1%26b%3D2');
+    expect(addressOf('https://example.org/')).toBe('https://example.org/');
   });
 
   it('has a button say something on the bus (send:), also from a list as JSON in the address', () => {
