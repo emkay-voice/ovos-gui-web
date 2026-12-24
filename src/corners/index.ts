@@ -24,7 +24,9 @@
  *   <name>       a host's or a pack's own chip (registerCorner) – or, with `open`, a button of the distribution's own
  *
  * Every item may also say what a tap opens (`open`: "settings", "menu", "page:<id>", "send:<message type>" – the
- * message on the bus, so a skill shows its screen without a word – or, from code, a function of the host's own), so the listening chip can open a distribution's own privacy page, and an `id` for the element.
+ * message on the bus, so a skill shows its screen without a word – an address, http(s)://…, which the screen goes to,
+ * with {here} in it for the screen's own address, so the page can send it back – or, from code, a function of the
+ * host's own), so the listening chip can open a distribution's own privacy page, and an `id` for the element.
  * A chip's tap opens its own page on the screen (× closes it). The chips work wherever the speech is done – on this
  * device, in a house over HiveMind, or Home Assistant's voice – as long as what happens comes as the bus topics the
  * face follows. A service can also say where things go: `ovos.gui-web.where` {hear, voice, think} – the words partOf
@@ -165,6 +167,11 @@ export interface MountCornersOptions {
   open?: (name: string, title: string) => (() => void) | null;
 }
 
+/** An address a corner opens, with {here} as this screen's own address. */
+export function addressOf(open: string, here: string = location.href): string {
+  return open.split('{here}').join(encodeURIComponent(here));
+}
+
 /** Places what a spec names; returns a function that takes it away again. Unknown names are left out. */
 export function mountCorners(display: CornerHost, spec: string | CornerItem[], o: MountCornersOptions = {}): Corners {
   const lang = o.lang ?? navigator.language;
@@ -186,6 +193,8 @@ export function mountCorners(display: CornerHost, spec: string | CornerItem[], o
     // send:<message type> – said on the bus as it is (a skill's own message: its screen comes up)
     const send = /^send:([\w.:-]+)$/.exec(open);
     if (send) return display.sendBus ? () => void ctx.sendBus(send[1], {}) : null;
+    // an address: the screen goes there ({here}: back to this screen, for a page that sends you back)
+    if (/^https?:\/\//.test(open)) return () => location.assign(addressOf(open));
     return o.open?.(open, title) ?? null;
   };
   for (const { name, slot, icon, label, open, id } of parseCorners(spec)) {
