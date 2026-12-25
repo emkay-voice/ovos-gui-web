@@ -9,6 +9,9 @@
  *   &corners=listen,activity   the corner chips (corners/): where it listens, and "What happened?"
  *   &hear=&voice=&think=        where those go (device, house, ha, own:<host>, server:<host>); default: where the bus is
  *   &lang=da-DK                 the chips' language (default: the browser's)
+ *   &pages=http://host:8099/gui/{skill}/web/{page}.json   where skills' own pages are (gui/web/<page>.json in
+ *                               OVOS' GUI cache, served by the device) – without it only the pages this client
+ *                               brings, and the readable default
  *   &panel=http://host:8080/panel/   a distribution's control panel API: its pages open on the screen (settings
  *                               shell), so the corners can open them: corners=listen>page:emkay-where,activity
  */
@@ -18,6 +21,7 @@ import { WebSocketTransport } from './gui1/client';
 import { ReplayTransport, parseJsonLines } from './gui1/replay';
 import { mount } from './display';
 import { legacyOverNetwork } from './gui1/legacy';
+import { pagesOverHttp } from './pages';
 import { bundledFaces } from './face/packs';
 import { mountCorners, parseCorners } from './corners';
 
@@ -173,6 +177,8 @@ function start() {
     speech: (params.get('speech') as 'off' | 'long' | 'always' | null) ?? (bus || legacy ? 'long' : 'always'),
     onTalk: talk,
     onFault: say,
+    // skills' own pages (gui/web/<page>.json), where the device serves OVOS' GUI cache
+    pageSource: params.get('pages') ? pagesOverHttp(params.get('pages')!) : undefined,
     // what a tap sent, as a note: for the demo only – on a real screen (a bus) it is noise
     onSent: bus || legacy ? undefined : (f) => toast(`Sent ${String(f.event ?? f.type)} ${JSON.stringify(f.data ?? {})}`),
     transport: () =>
