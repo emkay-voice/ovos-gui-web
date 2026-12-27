@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { askEmbedder, siteWithoutCookies } from '../src/embedder';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.stubGlobal('Path2D', function Path2D() { return new Proxy({}, { get: () => () => {} }); });
@@ -47,6 +48,14 @@ describe('a page in a frame of its own', () => {
     expect(isolated.frame.hasAttribute('credentialless')).toBe(true);
     vi.stubGlobal('crossOriginIsolated', false);
   });
+  it('asks for its own embedder policy, which is enough to refuse a site', async () => {
+    const answer = (policy?: string) => vi.fn(async () => new Response(null, { headers: policy ? { 'Cross-Origin-Embedder-Policy': policy } : {} })) as unknown as typeof fetch;
+    await askEmbedder(answer('credentialless'));
+    expect(siteWithoutCookies()).toBe(true);
+    await askEmbedder(answer());
+    expect(siteWithoutCookies()).toBe(false);
+  });
+
   it('may play sound and use the browser’s translator', async () => {
     const { frame } = await framed('SYSTEM_html', { html: '<p>x</p>' });
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
