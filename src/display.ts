@@ -15,6 +15,7 @@ import { Gui1Client, Transport } from './gui1/client';
 import { Frame, Json, focusFrame, interactionFrame } from './gui1/frames';
 import { GuiState } from './state';
 import { FACE_TEMPLATES, h, page as pageOf, render } from './templates';
+import { askEmbedder } from './embedder';
 import { MediaService } from './media';
 import { FaceSpec, available, buildFace, mergeSpec } from './face/spec';
 
@@ -128,6 +129,7 @@ export function applyBrand(el: HTMLElement, b: Branding | null): void {
 }
 
 export function mount(root: HTMLElement, options: DisplayOptions): Display {
+  void askEmbedder();
   const canvas = h('canvas', { 'aria-hidden': 'true' }) as HTMLCanvasElement;
   const talk = h('button', { class: 'face', 'aria-label': 'Talk', onclick: () => options.onTalk?.() }, canvas);
   const page = h('div', { class: 'page-area', 'aria-live': 'polite' });
