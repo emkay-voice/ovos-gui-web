@@ -38,6 +38,15 @@ async function framed(template: string, data: Record<string, unknown>) {
 }
 
 describe('a page in a frame of its own', () => {
+  it('a web site may play, and gives up its cookies only where it has to', async () => {
+    const { frame } = await framed('SYSTEM_url', { url: 'https://example.org/player' });
+    expect(frame.getAttribute('allow')).toContain('autoplay');
+    expect(frame.hasAttribute('credentialless')).toBe(false);
+    vi.stubGlobal('crossOriginIsolated', true);
+    const isolated = await framed('SYSTEM_url', { url: 'https://example.org/player' });
+    expect(isolated.frame.hasAttribute('credentialless')).toBe(true);
+    vi.stubGlobal('crossOriginIsolated', false);
+  });
   it('may play sound and use the browser’s translator', async () => {
     const { frame } = await framed('SYSTEM_html', { html: '<p>x</p>' });
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
