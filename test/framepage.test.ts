@@ -48,6 +48,12 @@ describe('a page in a frame of its own', () => {
     expect(isolated.frame.hasAttribute('credentialless')).toBe(true);
     vi.stubGlobal('crossOriginIsolated', false);
   });
+  it('keeps clear of our own buttons and the face; a skill’s own page does as it likes', async () => {
+    const site = await framed('SYSTEM_url', { url: 'https://example.org/player' });
+    expect(site.frame.closest('section')!.className).toBe('page frame site');
+    const own = await framed('SYSTEM_html', { html: '<p>x</p>' });
+    expect(own.frame.closest('section')!.className).toBe('page frame');
+  });
   it('asks for its own embedder policy, which is enough to refuse a site', async () => {
     const answer = (policy?: string) => vi.fn(async () => new Response(null, { headers: policy ? { 'Cross-Origin-Embedder-Policy': policy } : {} })) as unknown as typeof fetch;
     await askEmbedder(answer('credentialless'));

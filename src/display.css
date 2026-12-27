@@ -192,6 +192,14 @@
 table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-weight: 600; }
 .frame { padding: 0; } .frame iframe { flex: 1; border: 0; width: 100%; background: #fff; }
+/* Somebody else's site (SYSTEM_url), as a station's own player: nothing of ours lies on it. It keeps clear of the corners and,
+   where the screen is narrow, of the face's badge. YouTube and Twitch ask for that, and a site's own buttons stay reachable. */
+.frame.site { background: #000; padding: var(--gui1-inset-top, 0px) var(--gui1-inset-right, 0px) var(--gui1-inset-bottom, 0px) var(--gui1-inset-left, 0px); }
+&.content:not(.fullscreen) .frame.site { padding-bottom: calc(var(--gui1-inset-bottom, 0px) + clamp(64px, 16cqmin, 128px) + 32px); }
+@container (min-aspect-ratio: 4/3) and (min-width: 720px) { &.content:not(.fullscreen) .frame.site { padding-bottom: var(--gui1-inset-bottom, 0px); } }
+/* ... nor does the unseen ring around a corner's button: Twitch won't start by itself with anything at all over it. */
+&:has(.frame.site) .slot-top-left .shell-icon::before, &:has(.frame.site) .slot-top .shell-icon::before, &:has(.frame.site) .slot-top-right .shell-icon::before { bottom: -6px; }
+&:has(.frame.site) .slot-bottom-left .shell-icon::before, &:has(.frame.site) .slot-bottom .shell-icon::before, &:has(.frame.site) .slot-bottom-right .shell-icon::before { top: -6px; }
 .weather .now { display: flex; align-items: center; gap: 16px; } .weather .now img { width: 96px; height: 96px; }
 .forecast { list-style: none; padding: 0; margin: 0; display: flex; gap: 12px; flex-wrap: wrap; }
 .forecast li { background: var(--card); border-radius: 14px; padding: 10px 14px; display: flex; flex-direction: column; }
