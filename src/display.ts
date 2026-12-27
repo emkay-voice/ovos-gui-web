@@ -186,9 +186,17 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
   let fullscreenOn = options.fullscreen !== false;
   // A page in a frame of its own (SYSTEM_html: hygge's scenes) can't pass its taps on; it asks with
   // parent.postMessage({type: "mycroft.mic.listen"}), as ovos-skill-hygge does: listen, and show the face.
+  // It can tell its own skill something too, as a template's buttons do: {type: "ovos.gui.event", event, data} (a page of
+  // the skill's own only, not a web site shown with SYSTEM_url) – ovos-skill-archive-tv says which channel was chosen.
   const fromFrame = (e: MessageEvent) => {
     const frame = [...page.querySelectorAll('iframe')].find((f) => f.contentWindow === e.source);
-    if (!frame || (e.data as { type?: string } | null)?.type !== 'mycroft.mic.listen') return;
+    const said = e.data as { type?: string; event?: unknown; data?: unknown } | null;
+    if (!frame || !said) return;
+    if (said.type === 'ovos.gui.event' && typeof said.event === 'string' && frame.hasAttribute('srcdoc') && shownPage.skill) {
+      const data = said.data && typeof said.data === 'object' && !Array.isArray(said.data) ? (said.data as Json) : {};
+      return send(interactionFrame(shownPage.skill, said.event, data));
+    }
+    if (said.type !== 'mycroft.mic.listen') return;
     if (display.classList.contains('fullscreen')) peek();
     options.onTalk?.();
   };

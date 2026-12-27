@@ -179,7 +179,7 @@ The raw results are in `docs/measure-*.json`.
   and the tap becomes a click.
 - **Screensavers** fill the screen with no face over them: a page whose data has `"fullscreen": true`, and
   `ovos-skill-hygge` and `ovos-skill-photo-frame` until they say it themselves. A touch shows the face for a moment, to
-  talk; a page in a frame of its own asks with `parent.postMessage({type: "mycroft.mic.listen"})`, as hygge does. A host can turn it off (`mount(…, { fullscreen: false })` or `setFullscreen(false)`): then the face stays as the
+  talk; a page in a frame of its own asks with `parent.postMessage({type: "mycroft.mic.listen"})`, as hygge does, and tells its own skill something with `parent.postMessage({type: "ovos.gui.event", event: "channel", data: {…}})`, as ovos-skill-archive-tv does. A host can turn it off (`mount(…, { fullscreen: false })` or `setFullscreen(false)`): then the face stays as the
   badge over them.
 - **Shell places** (`src/shell.ts`, issue #1). `display.shell` has six places around the page – the four corners,
   the top and the bottom – for a host's own icons and bars: `shell.icon('top-right', { label, icon, onClick })` or
