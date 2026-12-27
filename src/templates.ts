@@ -260,9 +260,11 @@ export const TEMPLATES: Record<string, Template> = {
   // Raw passthrough (gui-1.md 3.6, discouraged): sandboxed, no scripts reach this page. It may play sound without a tap
   // of its own (the screen has had one) and use the browser's own translator (ovos-skill-archive-tv's subtitles).
   SYSTEM_html: (d, ctx) => page('frame', h('iframe', { sandbox: 'allow-scripts', allow: 'autoplay; fullscreen; translator; language-detector', srcdoc: text(d, 'html', ctx, true) ?? '', title: 'Skill page' })),
+  // A web site may play too (a TV station's own player). An isolated page (Emkay in a browser) can only show a site that
+  // asks for nothing special without its cookies; elsewhere the site keeps them (a Home Assistant one is logged in to).
   SYSTEM_url: (d, ctx) => {
     const url = text(d, 'url', ctx, true) ?? '';
-    return page('frame', /^https?:\/\//.test(url) ? h('iframe', { sandbox: 'allow-scripts allow-same-origin', src: url, title: 'Web page' }) : h('p', { class: 'muted' }, 'Page unavailable'));
+    return page('frame', /^https?:\/\//.test(url) ? h('iframe', { sandbox: 'allow-scripts allow-same-origin', allow: 'autoplay; fullscreen; encrypted-media', credentialless: globalThis.crossOriginIsolated === true, src: url, title: 'Web page' }) : h('p', { class: 'muted' }, 'Page unavailable'));
   },
 
   SYSTEM_clock: () => {
