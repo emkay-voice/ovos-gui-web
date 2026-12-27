@@ -265,7 +265,7 @@ export const TEMPLATES: Record<string, Template> = {
   // asks for nothing special without its cookies; elsewhere the site keeps them (a Home Assistant one is logged in to).
   SYSTEM_url: (d, ctx) => {
     const url = text(d, 'url', ctx, true) ?? '';
-    return page('frame', /^https?:\/\//.test(url) ? h('iframe', { sandbox: 'allow-scripts allow-same-origin', allow: 'autoplay; fullscreen; encrypted-media', credentialless: siteWithoutCookies(), src: url, title: 'Web page' }) : h('p', { class: 'muted' }, 'Page unavailable'));
+    return page('frame site', /^https?:\/\//.test(url) ? h('iframe', { sandbox: 'allow-scripts allow-same-origin', allow: 'autoplay; fullscreen; encrypted-media', credentialless: siteWithoutCookies(), src: url, title: 'Web page' }) : h('p', { class: 'muted' }, 'Page unavailable'));
   },
 
   SYSTEM_clock: () => {
