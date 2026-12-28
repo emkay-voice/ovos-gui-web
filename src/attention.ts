@@ -9,8 +9,9 @@ import { fakeVisemes } from './face/visemes';
 import type { Json } from './gui1/frames';
 
 export const QUIET_AFTER_HANDLED = 4000;
-/** Seconds the face looks sad when nothing could answer – long enough to outlast "I don't understand". */
-const UNMATCHED_SAD = 4;
+/** Seconds the face looks sad when nothing could answer – long enough to outlast "I don't understand" and its bubble,
+ *  so the sad face is also seen big. A new question ends it. */
+const UNMATCHED_SAD = 11;
 export const FADE_AFTER_AUDIO = 1000;
 export const STUCK_AFTER = 20000;
 const MAX_STEPS = 20;
@@ -21,6 +22,8 @@ export class Attention {
   private timer?: ReturnType<typeof setTimeout>;
   /** The steps of an expression made of steps still to come; a new question stops them. */
   private steps: ReturnType<typeof setTimeout>[] = [];
+  /** Nothing could answer, and the face may still be sad about it. */
+  private sad = false;
   /** Lines said whose audio has not started yet: a voice that sends no visemes still moves the mouth by them. */
   private said: string[] = [];
 
@@ -38,6 +41,10 @@ export class Attention {
     const mode = this.face.mode;
     if (role === 'listenStart' || role === 'thinkStart' || role === 'stopped' || role === 'expression') this.stopSteps();
     if (role === 'listenStart' || role === 'stopped') this.said = [];
+    if (this.sad && (role === 'listenStart' || topic === 'ovos.utterance.handle' || topic === 'recognizer_loop:utterance')) {
+      this.sad = false;
+      this.face.express('rest');
+    }
     if (role === 'thinkEnd' && topic.endsWith('speak') && typeof data.utterance === 'string') this.said.push(data.utterance);
     switch (role) {
       case 'expression':
@@ -58,11 +65,13 @@ export class Attention {
         if (mode === 'thinking') this.settle(QUIET_AFTER_HANDLED);
         break;
       case 'stopped':
+        this.face.playVisemes(null);       // the rest of a long line isn't said: the mouth stops with the voice
         if (mode === 'speaking' || mode === 'thinking') this.settle(QUIET_AFTER_HANDLED);
         break;
       case 'unmatched':
         if (mode === 'thinking') this.settle(QUIET_AFTER_HANDLED);
         this.face.express('sad', UNMATCHED_SAD);
+        this.sad = true;
         break;
       case 'failed':
         if (mode === 'listening' || mode === 'thinking') this.settle(QUIET_AFTER_HANDLED);
