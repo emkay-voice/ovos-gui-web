@@ -182,7 +182,7 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
     };
   }
 
-  type Action = { label?: Label; send?: string; data?: unknown; ref?: string; download?: unknown; open?: string; lock?: 'optional' | 'required'; confirm?: Label; confirm_text?: string; done?: Label; privileged?: boolean; secondary?: boolean; when?: string };
+  type Action = { label?: Label; send?: string; data?: unknown; ref?: string; download?: unknown; open?: string; lock?: 'optional' | 'required'; confirm?: Label; confirm_text?: string; done?: Label; privileged?: boolean; install?: boolean; secondary?: boolean; when?: string };
 
   function button(action: Action, onClick: () => void): HTMLButtonElement {
     const b = el('button', '', t(action.label)) as HTMLButtonElement;
@@ -316,7 +316,7 @@ export function drawPanelPage(client: PanelClient, got: PanelPage, opts: DrawOpt
       // opened now, in the tap, so no popup blocker stops it; it goes to the address once the answer comes
       const win = action.open && !opts.onOpen ? window.open('', '_blank') : null;
       client
-        .post(id, action.privileged === false ? '/act-open' : '/act', { ref: action.ref, key, params })
+        .post(id, action.install ? '/act-install' : action.privileged === false ? '/act-open' : '/act', { ref: action.ref, key, params })
         .then((r) => {
           if (action.open) {
             const url = get(r, action.open);

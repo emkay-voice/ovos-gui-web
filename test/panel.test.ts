@@ -65,6 +65,19 @@ describe('a described page on the screen', () => {
     expect(d.el.querySelector('.cp-msg')?.textContent).toBe('Done.');
   });
 
+  it('a package the page offers is installed by the panel, at an address of its own', async () => {
+    const { client, asked } = fake({ '/query b0': { items: [{ package: 'ovos-radio-provider-dr', name: 'DR', text: 'P1' }] } });
+    const d = drawPanelPage(
+      client,
+      page([{ type: 'list', ref: 'b0', key: 'package', title: '{name}', text: '{text}', hide_empty: true, actions: [{ ref: 'b0.a0', label: 'radio.get', install: true, privileged: true }] }]),
+      { lang: 'en-US' },
+    );
+    await flush();
+    (d.el.querySelector('.cp-list button') as HTMLButtonElement).click();
+    await flush();
+    expect(asked.find((a) => a.path.startsWith('/act'))).toEqual({ how: 'post', path: '/act-install', body: { ref: 'b0.a0', key: 'ovos-radio-provider-dr', params: {} } });
+  });
+
   it('a host does a button itself in the tap (full screen needs the tap), and then nothing goes to the panel', async () => {
     const { client, asked } = fake();
     const seen: string[] = [];
