@@ -43,6 +43,7 @@ const SPEC: Record<string, Role> = {
   'ovos.face.expression': 'expression',
   // "stop" (or a stop button): what was said and shown goes, even when the audio never says it ended
   'ovos.stop': 'stopped',
+  'ovos.audio.stop': 'stopped',
   // the room is dark (a light sensor, or the host's idea of night): a resting face falls asleep; data.dark false wakes it
   'ovos.face.dark': 'dark',
 };
