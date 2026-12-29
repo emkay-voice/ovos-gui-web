@@ -50,6 +50,16 @@ describe('pages as data (ovos-page/1)', () => {
     expect(sent).toEqual([['toggle', { part: 'bass' }]]);
   });
 
+  it('takes a grid as wide as the page says, and only dims what is off', () => {
+    const grid = (more: object, item: object) => renderPage(checkPage({ format: 'ovos-page/1', children: [{ type: 'list', style: 'grid', each: '{{x}}',
+      item: { title: '{{.t}}', event: 'pick', ...item }, ...more }] }), { x: [{ t: 'a' }] }, ctx).querySelector('ul')!;
+    expect(grid({ columns: [4, 6] }, {}).getAttribute('style')).toBe('--across:4;--across-wide:6');
+    expect(grid({ columns: 5 }, {}).getAttribute('style')).toBe('--across:5;--across-wide:5');
+    expect(grid({ columns: '9;color:red' }, {}).getAttribute('style')).toBeNull();
+    expect(grid({}, {}).querySelector('li')!.getAttribute('aria-pressed')).toBeNull();
+    expect(grid({ dim: false }, { on: '{{.on}}' }).className).toBe('p-grid bright');
+  });
+
   it('draws meters: a half ring filled by the value, the reading in it (style gauges)', () => {
     const page = { format: 'ovos-page/1', children: [{ type: 'list', style: 'gauges', each: '{{meters}}',
       item: { value: '{{.value}}', min: '{{.min}}', max: '{{.max}}', title: '{{.text}}', label: '{{.name}}', subtitle: '{{.sub}}' } }] };

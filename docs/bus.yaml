@@ -10,6 +10,12 @@ emits:
     when: 'a button on the screen: cancel the timer (ovos-skill-alerts'' page)'
   ovos.alerts.snooze_alarm:
     when: 'a button on the screen: snooze the alarm (ovos-skill-alerts'' page)'
+  ovos.gui-web.badge.get:
+    when: 'a corner has a badge (`badge:<id>`): asks what stands on it, until somebody says'
+    data: '{id}'
+  ovos.gui-web.badge.tap:
+    when: a badge in a corner was tapped
+    data: '{id}'
   repeat.toggle:
     when: 'a player button on the screen: repeat on/off'
   shuffle.toggle:
@@ -17,6 +23,9 @@ emits:
   volume.set:
     when: the volume slider on the screen
 listens:
+  ovos.gui-web.badge:
+    does: 'a corner with a badge of that id shows it: a glyph or a picture, and a word. Only the id: nothing there'
+    data: '{id, icon, label, title, quiet}'
   ovos.gui-web.where:
     does: 'the listening chip: where it hears, speaks and thinks now ({hear, voice, think}: device, house, ha, own:<host>, server:<host>)'
   ovos.gui.event:

@@ -17,6 +17,7 @@
  *
  *   listen       where it hears, speaks and thinks (top right)
  *   activity     "What happened?": the last question and how it went (top left)
+ *   badge:<id>   a picture and a word that somebody on the bus keeps, and a tap back to them (top; badge.ts)
  *   settings     ⚙ – the pinned pages and All settings        ┐ with the settings shell (createSettings): a host
  *   menu         the control panel's whole menu                │ that reaches a control panel. The standalone app
  *   page:<id>    one of the panel's pages                      │ has none, so there these are left out.
@@ -37,6 +38,7 @@ import type { Display } from '../display';
 import type { Json } from '../gui1/frames';
 import { SLOTS, type Slot } from '../shell';
 import { statusRole } from '../status';
+import { badgeOf, createBadge } from './badge';
 import { createHappenedChip, happenedPage, Questions } from './happened';
 import { createListenChip, partOf, wherePage, type Kind, type Part } from './listen';
 import { chipWords, type Words } from './words';
@@ -198,7 +200,8 @@ export function mountCorners(display: CornerHost, spec: string | CornerItem[], o
     return o.open?.(open, title) ?? null;
   };
   for (const { name, slot, icon, label, open, id } of parseCorners(spec)) {
-    const make = MAKERS.get(name);
+    const badge = /^badge:([a-z0-9_-]+)$/i.exec(name);
+    const make = badge ? badgeCorner(badge[1]) : MAKERS.get(name);
     if (!make) {
       // a button: the shell's (settings, menu, a page), or a distribution's own with its own `open`
       const button = BUTTONS[name.replace(/^pages?:.*/, 'page')];
@@ -224,6 +227,33 @@ export function mountCorners(display: CornerHost, spec: string | CornerItem[], o
   }
   return Object.assign(() => removers.forEach((r) => r()), { render: () => renders.forEach((r) => r()) });
 }
+
+/** badge:<id> – kept by whoever answers to that id on the bus. */
+const badgeCorner = (id: string): CornerMaker => (ctx) => {
+  const badge = createBadge(ctx.tap ?? (() => void ctx.sendBus('ovos.gui-web.badge.tap', { id })));
+  let told = false;
+  // asked until somebody has said something: they may start after the screen, or not be there at all
+  let tries = 0;
+  const ask = () => {
+    if (told || ++tries > 30) return clearInterval(asking);
+    ctx.sendBus('ovos.gui-web.badge.get', { id });
+  };
+  const asking = setInterval(ask, 2000);
+  const off = ctx.onBus((topic, data) => {
+    if (topic === 'ovos.gui-web.badge' && data.id === id) {
+      told = true;
+      badge.show(badgeOf(data));
+    }
+  });
+  return {
+    el: badge.el,
+    slot: 'top',
+    stop: () => {
+      clearInterval(asking);
+      off();
+    },
+  };
+};
 
 const enabled = (d: Json) => d.enabled === true || d.local_only === true;
 

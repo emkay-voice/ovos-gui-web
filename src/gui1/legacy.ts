@@ -26,9 +26,9 @@ const FACE_ASKS = /^((ovos|visage)\.face\.(set|get|picker)|ovos\.screen\.setting
 const FACE_ANSWERS = /^((ovos|visage)\.face\.(state|set\.response|get\.response)|ovos\.screen\.settings\.(get|set)\.response)$/;
 const FOCUS = 'page_gained_focus';
 /** What the corner chips read besides the face's topics (corners/): who answered, local only, where things go. */
-const CHIP_HEARS = /^(ovos\.intent\.matched|question:action|ovos\.skills\.fallback\..+\.(start|response)|ovos\.local_only\.(changed|status\.response)|ovos\.gui-web\.where)$/;
+const CHIP_HEARS = /^(ovos\.intent\.matched|question:action|ovos\.skills\.fallback\..+\.(start|response)|ovos\.local_only\.(changed|status\.response)|ovos\.gui-web\.(where|badge))$/;
 /** …and what they may ask. */
-const CHIP_ASKS = /^ovos\.local_only\.status$/;
+const CHIP_ASKS = /^ovos\.(local_only\.status|gui-web\.badge\.(get|tap))$/;
 
 /** Legacy page names for the gui-1.md 3.4 templates (ovos-bus-client's frames and the legacy QML plugin's files). */
 const ALIASES: Record<string, string> = {

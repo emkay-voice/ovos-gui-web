@@ -348,6 +348,7 @@ listen>page:emkay-where,activity                  a tap on the listening chip op
 |---|---|
 | `listen` | Where it hears, speaks and thinks (top right): eyes in a phone (this device), a house (your home: a house over HiveMind, Home Assistant, your own server), a cloud in amber (elsewhere). Faint at rest; while it listens or speaks it opens with where that goes. Local only (ovos-PHAL-plugin-netpolicy: `ovos.local_only.*`) is a green shield. A tap shows the three lines. |
 | `activity` | "What happened?" (top left): after a question, what was heard and a mark for how it went (✓, ?, ✗). A tap lists the last questions: who answered and what was said. |
+| `badge:<id>` | A picture and a word that somebody on the bus keeps, and a tap back to them (top middle). Nothing is there until they say so. See below. |
 | `settings`, `menu`, `page:<id>`, `pages:<a>+<b>` | Buttons to ⚙, the control panel's menu or its pages – with the settings shell (`createSettings(…).corners(spec)`), which reaches a panel. The standalone page reaches one with `&panel=` (a device's `/panel/`); without it they are left out. |
 | your own | A chip: `registerCorner('name', (ctx) => ({el, slot}))`; `ctx` has the words, the bus (`onBus`, `sendBus`) and `openPage`. A button: any name with an `open`. |
 
@@ -366,6 +367,17 @@ Assistant's voice turned into those topics (Emkay Assist). Words heard after a q
 that question's. Where things go comes from the address (`hear`, `voice`, `think`: `device`, `house`, `ha`,
 `public`, `own:<host>`, `server:<host>`; default where the bus is), or from a service on the bus:
 `ovos.gui-web.where` `{hear, voice, think}`.
+
+**A badge** is for whatever a plugin, a skill or a service wants to have in view: who is using the screen, how many letters
+there are, that the oven is on. The screen draws it and passes the tap on; it knows nothing more. With `badge:oven` in the
+corners it asks `ovos.gui-web.badge.get` `{id: "oven"}`, and shows what comes as
+
+```json
+{"type": "ovos.gui-web.badge", "data": {"id": "oven", "icon": "🔥", "label": "200°", "title": "The oven is on", "quiet": false}}
+```
+
+`icon` is a glyph or a picture's address, and `quiet` keeps it faint. Sent again it changes, and with only the `id` it goes away.
+A tap says `ovos.gui-web.badge.tap` `{id: "oven"}` on the bus, and whoever keeps the badge can show a [page](docs/PAGES.md).
 
 What happened's reading of a question (`summarize`, `skillName`) and the listening chip's places (`partLabel`,
 `whereOf`, `LISTEN_ICONS`) are exported too, for a host's own views of the same things (Emkay's What happened? page).

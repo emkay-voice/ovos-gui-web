@@ -112,9 +112,12 @@ const BLOCKS: Record<string, Block> = {
     const item = (n.item ?? {}) as Json;
     const cls = n.style === 'tiles' ? 'forecast' : n.style === 'grid' ? 'p-grid' : n.style === 'gauges' ? 'p-gauges'
       : n.style === 'tabs' ? 'p-tabs' : 'p-list';
+    // a grid is three across, or what the page says: a number, or [upright, lying down]
+    const columns = (n.style === 'grid' ? [n.columns].flat() : []).map(Number).filter((c) => Number.isInteger(c) && c >= 2 && c <= 8);
+    const across = columns.length ? `--across:${columns[0]};--across-wide:${columns[1] ?? columns[0]}` : '';
     return h(
       'ul',
-      { class: cls },
+      { class: n.dim === false ? `${cls} bright` : cls, ...(across ? { style: across } : {}) },
       ...items.map((x) => {
         const scope = [x as Json, ...s];
         const img = item.image !== undefined ? imageSrc(bind(item.image, scope), ctx, 'image') : undefined;
