@@ -304,3 +304,41 @@ describe('the legacy bridge', () => {
     expect(core.sent.map((m) => m.type)).toEqual(['ovos.local_only.status']);
   });
 });
+
+describe('a badge somebody on the bus keeps', () => {
+  it('is not there until they say so, and passes the tap on', () => {
+    vi.useFakeTimers();
+    const { root, display, bus, sent } = fakeDisplay();
+    const off = mountCorners(display, 'badge:oven,badge:post@bottom');
+    const el = root.querySelector<HTMLButtonElement>('.slot-top .gui-chip.badge')!;
+    expect(el.hidden).toBe(true);
+    vi.advanceTimersByTime(4100);
+    expect(sent.filter((m) => m.type === 'ovos.gui-web.badge.get' && m.data.id === 'oven')).toHaveLength(2);
+    bus('ovos.gui-web.badge', { id: 'oven', icon: '🔥', label: '200°', title: 'The oven is on' });
+    expect(el.hidden).toBe(false);
+    expect(el.textContent).toBe('🔥200°');
+    expect(el.getAttribute('aria-label')).toBe('The oven is on');
+    expect(root.querySelector<HTMLButtonElement>('.slot-bottom .badge')!.hidden).toBe(true);
+    vi.advanceTimersByTime(10000);
+    expect(sent.filter((m) => m.type === 'ovos.gui-web.badge.get' && m.data.id === 'oven')).toHaveLength(2);
+    el.click();
+    expect(sent.at(-1)).toEqual({ type: 'ovos.gui-web.badge.tap', data: { id: 'oven' } });
+    bus('ovos.gui-web.badge', { id: 'oven' });
+    expect(el.hidden).toBe(true);
+    off();
+    expect(root.querySelector('.badge')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('takes text as text, and only pictures as pictures', () => {
+    const { root, display, bus } = fakeDisplay();
+    const off = mountCorners(display, 'badge:a');
+    const el = root.querySelector<HTMLButtonElement>('.badge')!;
+    bus('ovos.gui-web.badge', { id: 'a', icon: 'javascript:alert(1)', label: '<b>Emma</b>', quiet: true });
+    expect(el.querySelector('img, b')).toBeNull();
+    expect(el.classList.contains('open')).toBe(false);
+    bus('ovos.gui-web.badge', { id: 'a', icon: 'https://example.org/emma.png', label: 'Emma' });
+    expect(el.querySelector('img')!.src).toBe('https://example.org/emma.png');
+    off();
+  });
+});

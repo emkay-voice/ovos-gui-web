@@ -24,6 +24,12 @@
 .gui-chip.listen.room::after { content: ''; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px;
   border-radius: 50%; background: currentColor; opacity: .7; }
 
+/* a badge (badge:<id>): what somebody on the bus says stands there */
+.gui-chip.badge { max-width: 46vw; font-size: 15px; }
+.gui-chip.badge .badge-glyph { font-size: 22px; line-height: 1; }
+.gui-chip.badge img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+.gui-chip.badge .badge-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 4px; line-height: 1.3; }
+
 /* the pages a tap opens */
 .gui-where, .gui-happened { display: flex; flex-direction: column; gap: 12px; text-align: left; }
 .gui-where-row { display: flex; align-items: center; gap: 12px; }
