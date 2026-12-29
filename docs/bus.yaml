@@ -19,6 +19,9 @@ emits:
 listens:
   ovos.gui-web.where:
     does: 'the listening chip: where it hears, speaks and thinks now ({hear, voice, think}: device, house, ha, own:<host>, server:<host>)'
+  ovos.gui.event:
+    does: 'not on the bus: a skill''s own page says it to the window it is shown in (postMessage), and the skill gets the event as from a button of a template'
+    data: '{event, data}'
   ovos.local_only.changed:
     does: 'the listening chip: local only on or off (a green shield)'
   ovos.local_only.status.response:
