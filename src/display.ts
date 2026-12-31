@@ -702,6 +702,8 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       else if (role === 'speakStart') speech.started();
       else if (role === 'visemes') speech.timing(frame.data.visemes);
       else if (role === 'speakEnd') speech.ended();
+      // a skill that wants its face seen big says so (`show`): a bubble that is only lingering goes
+      else if (role === 'expression' && frame.data.show === true) speech.faceWanted();
       else if (role === 'listenStart' || role === 'thinkStart' || role === 'stopped') speech.close();
       // a question over the page: shown when its audio starts (or soon, if no audio says so); any other line, an
       // answer heard, or stop takes it away

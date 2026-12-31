@@ -65,6 +65,21 @@ describe('show what is said', () => {
     expect(s.open).toBe(false);
   });
 
+  it('goes at once when a skill asks to show its face after the line, so the face is seen big', () => {
+    const s = new SpeechPage('always', () => {}, () => t);
+    s.said('Here are some of my faces.');
+    s.started();
+    s.faceWanted();
+    expect(s.open).toBe(true); // still speaking
+    s.ended();
+    advance(500);
+    s.faceWanted();
+    expect(s.open).toBe(false);
+    s.said('I did not see that coming.');
+    s.started();
+    expect(s.open).toBe(true);
+  });
+
   it('goes by itself when the audio never says it ended (stopped, cut off), so the face comes back', () => {
     const s = new SpeechPage('always', () => {}, () => t);
     s.said('Once upon a time there was a little tin soldier.');
