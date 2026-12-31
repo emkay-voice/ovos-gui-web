@@ -109,8 +109,8 @@ export class SpeechPage {
   }
 
   /**
-   * A skill asks the face for an expression: the face is to be seen big, so a bubble that is only lingering goes at
-   * once. A line being spoken, or one about to be, keeps it.
+   * A skill asks for an expression with `show: true`: the face is to be seen big, so a bubble that is only lingering
+   * goes at once. A line being spoken, or one about to be, keeps it.
    */
   faceWanted(): void {
     if (this.open && !this.current && !this.queue.length) this.close();

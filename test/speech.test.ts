@@ -65,7 +65,7 @@ describe('show what is said', () => {
     expect(s.open).toBe(false);
   });
 
-  it('goes at once when a skill asks for an expression after the line, so the face is seen big', () => {
+  it('goes at once when a skill asks to show its face after the line, so the face is seen big', () => {
     const s = new SpeechPage('always', () => {}, () => t);
     s.said('Here are some of my faces.');
     s.started();
