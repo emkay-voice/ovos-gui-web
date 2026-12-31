@@ -62,7 +62,8 @@ too, with their answers as buttons.
 - **What is said.** A line appears when its audio starts, and its words come in with the speech (its visemes), never
   ahead of it – so a joke's punchline shows as it is said. A few words, an answer or a punchline, are written big. A
   line right after another continues the bubble; the bubble goes 8 s after the last line, or at once on a new
-  question, stop or a skill's own page.
+  question, stop, a skill's own page or an expression a skill asks for once the line is said (so the face is seen
+  big).
 - **Where it points.** On a narrow screen the tail points at the face, small in the corner; on a wide screen at the
   face beside it.
 - **Questions with answers.** `SYSTEM_confirm` and `SYSTEM_select` put the question and its answers as buttons in the

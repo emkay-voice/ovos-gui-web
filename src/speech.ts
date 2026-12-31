@@ -108,6 +108,14 @@ export class SpeechPage {
     this.linger = setTimeout(() => this.close(), LINGER_MS);
   }
 
+  /**
+   * A skill asks the face for an expression: the face is to be seen big, so a bubble that is only lingering goes at
+   * once. A line being spoken, or one about to be, keeps it.
+   */
+  faceWanted(): void {
+    if (this.open && !this.current && !this.queue.length) this.close();
+  }
+
   /** A skill's own page, a new question, or stop: the speech page goes at once. */
   close(): void {
     clearInterval(this.timer);

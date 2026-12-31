@@ -702,6 +702,7 @@ export function mount(root: HTMLElement, options: DisplayOptions): Display {
       else if (role === 'speakStart') speech.started();
       else if (role === 'visemes') speech.timing(frame.data.visemes);
       else if (role === 'speakEnd') speech.ended();
+      else if (role === 'expression') speech.faceWanted();
       else if (role === 'listenStart' || role === 'thinkStart' || role === 'stopped') speech.close();
       // a question over the page: shown when its audio starts (or soon, if no audio says so); any other line, an
       // answer heard, or stop takes it away
