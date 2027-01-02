@@ -83,7 +83,7 @@ export interface FaceFrame {
   lips: Point[];
   viseme: number;
   /**
-   * The face's finer mouth (visemes.ts NAMED: wide, pushed, tongue …) where the voice sent its sounds
+   * The named viseme (visemes.ts NAMED: wide, pushed, tongue …) where the voice sent one
    * (emkay-voice/emkay#503), else the viseme code as text. `viseme` is always its Mycroft code, for packs that draw
    * the seven.
    */

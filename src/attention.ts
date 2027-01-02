@@ -87,7 +87,7 @@ export class Attention {
         this.settle(FADE_AFTER_AUDIO);
         break;
       case 'visemes':
-        if (this.shown) this.face.playVisemes(Array.isArray(data.visemes) ? data.visemes : null, Array.isArray(data.phonemes) ? data.phonemes : null);
+        if (this.shown) this.face.playVisemes(Array.isArray(data.visemes) ? data.visemes : null, Array.isArray(data.viseme_names) ? data.viseme_names : null);
         break;
       case 'dark':
         this.face.dark = data.dark !== false;
