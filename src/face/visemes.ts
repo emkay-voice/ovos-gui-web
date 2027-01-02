@@ -1,7 +1,7 @@
 /**
- * Mycroft viseme codes 0-6 as mouth outlines, and this face's finer mouths for the sounds a voice may send next to
- * them (`phonemes`, IPA, emkay-voice/emkay#503); the timeline and shape tweening (as ovos-gui-visage
- * lib/face/visemes.dart). Shapes are in a 200 x 100 box centred on (100, 50). Pure.
+ * Mycroft viseme codes 0-6 as mouth outlines, and the named visemes a voice may send next to them (`viseme_names`,
+ * emkay-voice/emkay#503); the timeline and shape tweening (as ovos-gui-visage lib/face/visemes.dart). Shapes are in
+ * a 200 x 100 box centred on (100, 50). Pure.
  */
 export const REST = 4;
 /** A mouth shape beyond Mycroft's seven: the yawn. Packs are told viseme 0 (wide open) for it. */
@@ -36,20 +36,23 @@ export const SHAPES: Record<number, Shape> = {
 };
 
 /**
- * This face's finer mouths, each with its viseme code for packs that draw only Mycroft's seven. Where a mouth looks
- * like its code, it is drawn the same. Which sounds get which mouth: SOUNDS.
+ * The named visemes a voice may send, each with its viseme code for packs that draw only Mycroft's seven. Where a
+ * mouth looks like its code, it is drawn the same. The voice chooses the name from the sound and times it.
  */
 export const NAMED: Record<string, { code: number; shape: Shape }> = {
-  open: { code: 0, shape: SHAPES[0] }, // a
-  open_mid: { code: 0, shape: { w: 44, up: 5, down: 24, round: 0.6, smile: 4 } }, // ɛ æ: not as open as a
+  rest: { code: 4, shape: SHAPES[4] }, // a pause
+  closed: { code: 4, shape: SHAPES[4] }, // p b m: the lips pressed together
+  lip_teeth: { code: 5, shape: SHAPES[5] }, // f v: the lower lip to the upper teeth
+  tongue: { code: 3, shape: { w: 38, up: 4, down: 15, round: 0.75, smile: 3, tongue: 1 } }, // θ ð: the tongue between the teeth
+  pushed: { code: 3, shape: { w: 28, up: 18, down: 18, round: 0.15, smile: -1, pout: 1 } }, // ʃ ʒ: rounded, pushed forward
+  teeth: { code: 3, shape: { w: 42, up: 3, down: 7, round: 0.85, smile: 5 } }, // s z: the teeth together, lips a little apart
+  tongue_up: { code: 3, shape: { w: 32, up: 4, down: 14, round: 0.7, smile: 3 } }, // t d n l: the tongue tip up
+  relaxed: { code: 3, shape: SHAPES[3] }, // k g h and the rest: a little open
   wide: { code: 3, shape: { w: 56, up: 8, down: 17, round: 0.9, smile: 5 } }, // i e: the lips spread
-  relaxed: { code: 3, shape: SHAPES[3] }, // ə and most consonants
-  tongue: { code: 3, shape: { w: 38, up: 4, down: 15, round: 0.75, smile: 3, tongue: 1 } }, // θ ð
-  pushed: { code: 3, shape: { w: 28, up: 18, down: 18, round: 0.15, smile: -1, pout: 1 } }, // ʃ ʒ
-  round: { code: 2, shape: SHAPES[2] }, // o ø
-  small_round: { code: 6, shape: SHAPES[6] }, // u y w
-  closed: { code: 4, shape: SHAPES[4] }, // b m p, a pause
-  lip_teeth: { code: 5, shape: SHAPES[5] }, // f v
+  mid: { code: 0, shape: { w: 44, up: 5, down: 24, round: 0.6, smile: 4 } }, // ɛ ə: half open
+  open: { code: 0, shape: SHAPES[0] }, // a: wide open
+  round: { code: 2, shape: SHAPES[2] }, // o ø: rounded
+  small_round: { code: 6, shape: SHAPES[6] }, // u y w: small and round
 };
 
 /** A mouth: a viseme code (0-7) or a name from NAMED. */
@@ -127,100 +130,19 @@ export function visemeAt(visemes: unknown[], t: number): number | null {
   return null;
 }
 
-/** A sound (IPA) -> its mouth. The sounds are the same the world over; the face chooses which look alike. */
-export const SOUNDS: Record<string, string> = Object.fromEntries(
-  (
-    [
-      ['aɑʌɐh', 'open'],
-      ['æɛε', 'open_mid'],
-      ['iɪe', 'wide'],
-      ['əɘɨ', 'relaxed'],
-      ['θð', 'tongue'],
-      ['ʃʒɕʑ', 'pushed'],
-      ['oɔøœɒɶɵɹ', 'round'],
-      ['uʊyʏʉɯw', 'small_round'],
-      ['bpmɓ', 'closed'],
-      ['fvʋɱ', 'lip_teeth'],
-    ] as const
-  ).flatMap(([sounds, mouth]) => [...sounds].map((c) => [c, mouth])),
-);
-/** Stress, stød, length and the gap between words: no mouth of their own. */
-const KEEP = new Set([...'ˈˌʔːˑ‿ ']);
-
-/** The mouth of one sound, or null for stress and the like (the mouth before stays). A pause or "" is the rest. */
-export function soundMouth(sound: string): string | null {
-  if (!sound) return 'closed';
-  for (const ch of sound) {
-    if (KEEP.has(ch) || /[\p{Mn}\p{Lm}]/u.test(ch)) continue; // marks and modifiers (ʰ ʲ ̃): part of the sound
-    if (/[\p{P}\p{Z}]/u.test(ch)) return 'closed';
-    return SOUNDS[ch] ?? 'relaxed';
-  }
-  return null;
-}
-
-/** The face's timing: a mouth starts LEAD before its sound and is held MIN_HOLD, to reach its shape (EASE_MS 45). */
-export const LEAD = 0.04;
-export const MIN_HOLD = 0.07;
-/** Held mouths may run this far behind their sounds; a short sound after that is left out to catch up. */
-const DRIFT = 0.06;
-/** A sound longer than this has the silence after it in it too: the mouth closes after HOLD. */
-const LONGEST = 0.35;
-const HOLD = 0.25;
-
-export type Span = [mouth: string, start: number, end: number];
-
-/** The sounds ([IPA, cumulative end] pairs) as this face's mouths in time: [mouth, start, end]. Pure. */
-export function soundTimeline(phonemes: unknown[]): Span[] {
-  const spans: Span[] = [];
-  const add = (m: string, a: number, b: number) => {
-    const last = spans[spans.length - 1];
-    if (last && last[0] === m) last[2] = b;
-    else spans.push([m, a, b]);
-  };
-  let t = 0,
-    before = 'closed';
-  for (const pair of phonemes) {
-    if (!Array.isArray(pair)) continue;
-    const end = Number(pair[1]);
-    if (!(end > t)) continue;
-    let m = soundMouth(String(pair[0] ?? '')) ?? before;
-    if (m !== 'closed' && end - t > LONGEST) {
-      add(m, t, t + HOLD);
-      m = 'closed';
-      add(m, t + HOLD, end);
-    } else add(m, t, end);
-    t = end;
-    before = m;
-  }
-  if (!spans.length) return [];
-  const end = spans[spans.length - 1][2],
-    last = spans.length - 1;
-  const out: Span[] = [];
-  spans.forEach(([m, sound, stop], i) => {
-    let start = i ? Math.max(0, sound - LEAD) : 0;
-    stop = i === last ? end : Math.max(start, stop - LEAD);
-    const prev = out[out.length - 1];
-    if (prev && prev[2] > start) {
-      if (i !== last && prev[2] - sound > DRIFT + 1e-9) return; // too far behind its sound: left out
-      start = prev[2];
-    }
-    if (i !== last && !(i === 0 && m === 'closed')) stop = Math.min(Math.max(stop, start + MIN_HOLD), end);
-    if (stop <= start && i !== last) return;
-    if (prev && prev[0] === m) prev[2] = Math.max(prev[2], stop);
-    else out.push([m, start, Math.max(start, stop)]);
-  });
-  out[out.length - 1][2] = end;
-  return out;
-}
-
 /**
- * The mouth at `t` seconds: this face's own from the sounds' timeline where the voice sent them, else the code from
- * `visemes`. Null after it ends.
+ * The mouth at `t` seconds: the named viseme where the voice sent `viseme_names` ([name, cumulative end] pairs) and
+ * this face draws that name, else the code from `visemes` at that time. Null after it ends.
  */
-export function mouthAt(visemes: unknown[] | null, sounds: Span[] | null, t: number): Mouth | null {
+export function mouthAt(visemes: unknown[] | null, names: unknown[] | null, t: number): Mouth | null {
   if (t < 0) return null;
-  if (sounds?.length) {
-    for (const [m, , end] of sounds) if (t < end) return m;
+  if (names?.length) {
+    for (const pair of names) {
+      if (!Array.isArray(pair) || !(t < Number(pair[1]))) continue;
+      const name = String(pair[0]);
+      if (name in NAMED) return name;
+      return visemes ? (visemeAt(visemes, t) ?? REST) : REST;
+    }
     return null;
   }
   return visemes ? visemeAt(visemes, t) : null;

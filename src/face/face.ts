@@ -5,7 +5,7 @@
  * on screen and the page is visible.
  */
 import { ASSET_LOADED, Face, FaceFrame, Mode, badgePath, faceMoves, paintFace } from './pack';
-import { MOUTHS, Mouth, Point, REST, Span, YAWN, codeOf, lerpPoints, mouthAt, shapeOf, soundTimeline } from './visemes';
+import { MOUTHS, Mouth, Point, REST, YAWN, codeOf, lerpPoints, mouthAt, shapeOf } from './visemes';
 import { SHEET } from './sheet';
 
 const EASE_MS = 45;
@@ -152,8 +152,8 @@ export class FaceController {
   private sheet: string | null = null;
   private sheetUntil = 0;
   private visemes: unknown[] | null = null;
-  /** The face's own mouths from the sounds sent next to the codes (emkay-voice/emkay#503), or null. */
-  private sounds: Span[] | null = null;
+  /** The named visemes sent next to the codes (`viseme_names`, emkay-voice/emkay#503), or null. */
+  private names: unknown[] | null = null;
   private anchor = 0;
   /** Called when a target changes, so a sleeping view wakes up and draws. */
   changed: () => void = () => {};
@@ -165,18 +165,17 @@ export class FaceController {
     if (mode !== this.mode) this.restSince = this.now();
     if (mode === 'thinking' && this.mode !== 'thinking') this.thinkingSince = this.now();
     this.mode = mode;
-    if (mode !== 'speaking') this.visemes = this.sounds = null;
+    if (mode !== 'speaking') this.visemes = this.names = null;
     this.changed();
   }
 
   /**
-   * The mouths of the line now spoken: Mycroft's codes, or where the voice sends its sounds too (IPA, `phonemes`),
-   * this face's own mouths for them, in its own timing.
+   * The mouths of the line now spoken: Mycroft's codes, or the named visemes where the voice sends them too
+   * (`viseme_names`), on the voice's timing.
    */
-  playVisemes(visemes: unknown[] | null, phonemes: unknown[] | null = null): void {
+  playVisemes(visemes: unknown[] | null, names: unknown[] | null = null): void {
     this.visemes = visemes;
-    const sounds = Array.isArray(phonemes) ? soundTimeline(phonemes) : [];
-    this.sounds = sounds.length ? sounds : null;
+    this.names = Array.isArray(names) && names.length ? names : null;
     this.anchor = this.now();
     this.changed();
   }
@@ -284,8 +283,8 @@ export class FaceController {
   /** The mouth to show now: a code (0-7) or a finer one by name. */
   targetMouth(): Mouth {
     if (this.mode !== 'speaking') return this.posed?.mouth ?? REST;
-    if (!this.visemes && !this.sounds) return REST;
-    return mouthAt(this.visemes, this.sounds, (this.now() - this.anchor) / 1000) ?? REST;
+    if (!this.visemes && !this.names) return REST;
+    return mouthAt(this.visemes, this.names, (this.now() - this.anchor) / 1000) ?? REST;
   }
 
   /** The viseme code to show now (0-7): the finer mouth's code for packs that draw Mycroft's seven. */

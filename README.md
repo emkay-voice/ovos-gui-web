@@ -147,14 +147,13 @@ The raw results are in `docs/measure-*.json`.
   `SYSTEM_idle` names no page, so the namespace beneath shows. It also keeps the `gui.ambient.*` payloads.
 - **Face** (`src/face/`). It draws face packs with the animation ported from visage: visemes 0–6 with tweening,
   blink, widen and the thinking squint. Listening shows the accent bars.
-  - **Finer mouths from the sounds.** Next to the codes, a voice may send its sounds in `phonemes`: pairs of
-    `[IPA, end]`, on the sounds' own times. The sounds are the same the world over, so the face chooses its own mouths
-    for them (`SOUNDS` in `src/face/visemes.ts`): `open` (a), `open_mid` (ɛ æ), `wide` (i e), `relaxed` (ə and most
-    consonants), `tongue` (θ ð), `pushed` (ʃ ʒ), `round` (o ø), `small_round` (u y w), `closed` (p b m) and
-    `lip_teeth` (f v). It times them too: each mouth starts 40 ms before its sound and is held at least 70 ms, long
-    enough to reach its shape. Without `phonemes` it draws the codes as before, and the codes stay what they are, so
-    a Mark II and other faces draw them as before. Every mouth, large and as the badge: `npm run dev`, then
-    `/tools/mouths.html`.
+  - **Named visemes.** Next to the codes, a voice may send `viseme_names`: pairs of `[name, end]`, timed like the
+    codes. The face draws thirteen: `rest`, `closed` (p b m), `lip_teeth` (f v), `tongue` (θ ð), `pushed` (ʃ ʒ),
+    `teeth` (s z), `tongue_up` (t d n l), `relaxed` (k g h), `wide` (i e), `mid` (ɛ ə), `open` (a), `round` (o ø)
+    and `small_round` (u y w) (`NAMED` in `src/face/visemes.ts`). The voice chooses the name from the sound and
+    times it. For a name it doesn't know, and without `viseme_names`, the face draws the codes as before, and the
+    codes stay what they are, so a Mark II and other faces draw them as before. Every mouth, large and as the badge:
+    `npm run dev`, then `/tools/mouths.html`.
   Status topics drive it by their gui-1.md 5.3 names and their legacy aliases. A skill asks for an expression with
   `ovos.face.expression` (or visage's `visage.face.expression`) and `{"name": <a name on the expressions sheet>,
   "seconds": <how long to hold it, optional>}`, e.g. from a skill:
