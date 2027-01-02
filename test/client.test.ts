@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { Gui1Client } from '../src/gui1/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Gui1Client, RETRY_MS, WELCOME_TIMEOUT_MS } from '../src/gui1/client';
+import type { Transport } from '../src/gui1/client';
 import type { Frame, Json } from '../src/gui1/frames';
 import { ReplayTransport } from '../src/gui1/replay';
 
@@ -34,8 +35,68 @@ describe('Gui1Client over the replay transport', () => {
   });
 });
 
+describe('Gui1Client when the host is slow to open', () => {
+  /** A link whose open() takes `openMs`, and that answers hello with welcome at once. */
+  class SlowTransport implements Transport {
+    onMessage: (text: string) => void = () => {};
+    onClose: () => void = () => {};
+    closed = false;
+    constructor(private readonly openMs: number) {}
+    open(): Promise<void> {
+      return new Promise((r) => setTimeout(r, this.openMs));
+    }
+    send(text: string): void {
+      const hello = JSON.parse(text);
+      if (hello.type !== 'hello' || this.closed) return;
+      const welcome = { type: 'welcome', protocol: 'ovos-gui', version: 1, session_id: hello.session_id, server: 'slow/0' };
+      queueMicrotask(() => this.onMessage(JSON.stringify(welcome)));
+    }
+    close(): void {
+      this.closed = true; // like the legacy bridge: no onClose of its own
+    }
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  it('a welcome that comes too late is tried again, and the client ends up welcomed', async () => {
+    vi.useFakeTimers();
+    const links: SlowTransport[] = [];
+    const status: boolean[] = [];
+    const client = new Gui1Client(
+      () => {
+        const t = new SlowTransport(links.length === 0 ? WELCOME_TIMEOUT_MS * 3 : 10);
+        links.push(t);
+        return t;
+      },
+      { onFrame: () => {}, onStatus: (c) => status.push(c) },
+    );
+    const first = client.connect();
+    await vi.advanceTimersByTimeAsync(WELCOME_TIMEOUT_MS * 3);
+    expect(await first).toBe(false);
+    expect(links[0].closed).toBe(true);
+    expect(client.connected).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(RETRY_MS + 10);
+    expect(links).toHaveLength(2);
+    expect(client.connected).toBe(true);
+    expect(status).toEqual([true]);
+    client.stop();
+  });
+
+  it('does not try again once stopped', async () => {
+    vi.useFakeTimers();
+    let made = 0;
+    const client = new Gui1Client(() => (made++, new SlowTransport(WELCOME_TIMEOUT_MS * 2)), { onFrame: () => {} });
+    const first = client.connect();
+    await vi.advanceTimersByTimeAsync(WELCOME_TIMEOUT_MS * 2);
+    expect(await first).toBe(false);
+    client.stop();
+    await vi.advanceTimersByTimeAsync(RETRY_MS * 3);
+    expect(made).toBe(1);
+  });
+});
+
 import { httpPanel, NAV_FRESH_MS } from '../src/panel/client';
-import { vi } from 'vitest';
 
 describe('the panel’s menu, read again', () => {
   it('a menu read right after a start is asked for again a little later', async () => {

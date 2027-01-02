@@ -49,7 +49,7 @@ export interface ClientOptions {
   onFrame: (frame: Frame) => void;
   onStatus?: (connected: boolean) => void;
   onFault?: (message: string) => void;
-  /** Reconnect after a close; off in tests. */
+  /** Reconnect after a close or a missing welcome; off in tests. */
   retry?: boolean;
 }
 
@@ -75,9 +75,14 @@ export class Gui1Client {
     this.transport = transport;
     this.welcomed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let gaveUp = false;
     const welcome = new Promise<boolean>((resolve) => {
-      timer = setTimeout(() => resolve(false), WELCOME_TIMEOUT_MS);
+      timer = setTimeout(() => {
+        gaveUp = true;
+        resolve(false);
+      }, WELCOME_TIMEOUT_MS);
       transport.onMessage = (text) => {
+        if (gaveUp && !this.welcomed) return; // a welcome after the timeout belongs to a link being dropped
         const frame = this.decode(text);
         if (!frame) return;
         if (!this.welcomed) {
@@ -111,9 +116,18 @@ export class Gui1Client {
     }
     const ok = await welcome;
     clearTimeout(timer);
-    if (ok) this.options.onStatus?.(true);
-    else transport.close();
-    return ok;
+    if (ok) {
+      this.options.onStatus?.(true);
+      return true;
+    }
+    // No welcome in time (a busy host may open late), or a wrong one: drop this link and try again.
+    // Its handlers go first, so a late close or frame from it cannot touch the next link.
+    this.welcomed = false;
+    transport.onMessage = () => {};
+    transport.onClose = () => {};
+    transport.close();
+    this.scheduleRetry();
+    return false;
   }
 
   /** Sends a client -> server frame; false when not welcomed. */
@@ -125,6 +139,8 @@ export class Gui1Client {
 
   stop(): void {
     this.stopped = true;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
     this.transport?.close();
   }
 
