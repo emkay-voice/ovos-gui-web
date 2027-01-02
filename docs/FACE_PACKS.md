@@ -71,6 +71,10 @@ Every style paints in frame coordinates and is given a frame with these fields:
 - `eyeOpen` (1 is open; a blink goes to 0.08, thinking to 0.62) and `eyeScale` (1.18 when surprised).
 - `lips`: the tweened viseme outline in the viseme box.
 - `viseme`: the current code, 0 to 6, where 4 is rest.
+- `mouth`: the face's finer mouth (`wide`, `pushed`, `tongue` …) when the voice sent its sounds (see the README),
+  else the code as text. A style that draws only the seven codes can ignore it.
+- `tongue` and `pout`: 0 to 1, tweened: the tongue between the teeth (θ ð) and the lips pushed forward (ʃ ʒ). The
+  `outline` mouth draws them; `lips` already has their shape.
 - `elapsed`: seconds, for a style's own animation.
 - `compact`: true while it is drawn as the badge.
 - `palette`.

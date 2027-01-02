@@ -82,6 +82,16 @@ export interface FaceFrame {
   eyeScale: number;
   lips: Point[];
   viseme: number;
+  /**
+   * The face's finer mouth (visemes.ts NAMED: wide, pushed, tongue …) where the voice sent its sounds
+   * (emkay-voice/emkay#503), else the viseme code as text. `viseme` is always its Mycroft code, for packs that draw
+   * the seven.
+   */
+  mouth?: string;
+  /** 0..1: the tongue between the teeth (th), tweened; 0 or left out otherwise. */
+  tongue?: number;
+  /** 0..1: the lips pushed forward (sh), tweened; 0 or left out otherwise. */
+  pout?: number;
   /** Seconds since the face started; styles animate from it. */
   elapsed: number;
   compact: boolean;
@@ -370,18 +380,46 @@ api.mouth('outline', {
       const frown = f.mode === 'speaking' ? 0 : f.frown ?? 0;
       const lift = smile * (1 - Math.min(1, frown * 2)) - 26 * Math.max(0, frown * 2 - 1);
       const lips: Point[] = lift ? f.lips.map(([x, y]) => [x, y - lift * ((x - CX) / 56) ** 2]) : f.lips;
-      ctx.lineWidth = Number(o.stroke ?? 24 / (178 / 112));
+      const stroke = Number(o.stroke ?? 24 / (178 / 112));
+      // pushed forward (sh): fuller lips
+      ctx.lineWidth = stroke * (1 + 0.2 * (f.pout ?? 0));
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.strokeStyle = f.palette.mouth;
       ctx.beginPath();
       tracePath(ctx, lips);
       ctx.stroke();
+      if ((f.tongue ?? 0) > 0.02) paintTongue(ctx, lips, stroke, f);
     }
     ctx.restore();
   },
   moves: (mode) => mode === 'listening',
 });
+
+/**
+ * The tongue between the teeth (th): a round tip from the middle of the upper lip, over the lower one, in the mouth's
+ * colour with a dark line where it meets the lip, so it reads large and in the badge.
+ */
+export function paintTongue(ctx: CanvasRenderingContext2D, lips: Point[], stroke: number, f: FaceFrame): void {
+  const k = Math.min(1, f.tongue ?? 0);
+  const top = lips[Math.floor(lips.length / 4)]?.[1] ?? CY; // the upper lip near the middle
+  const rx = 17 * k + 4,
+    ry = (10 + stroke * 0.45) * k;
+  const cy = top + stroke * 0.5 + ry * 0.55;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, k * 1.4);
+  ctx.fillStyle = f.palette.mouth;
+  ctx.beginPath();
+  ctx.ellipse(CX, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.lineWidth = stroke * 0.22;
+  ctx.beginPath();
+  ctx.moveTo(CX, cy - ry * 0.15);
+  ctx.lineTo(CX, cy + ry * 0.55);
+  ctx.stroke();
+  ctx.restore();
+}
 
 /** A picture behind the face: `image` (relative to the pack), placed at x, y, w, h on the frame. */
 const pictures = new Map<string, HTMLImageElement>();

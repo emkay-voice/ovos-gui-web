@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Mouths</title>
+    <style>
+      body { background: #000; color: #ccc; font: 14px system-ui, sans-serif; margin: 16px; }
+      .row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+      figure { margin: 0; text-align: center; }
+      canvas { display: block; background: #000; }
+      .large canvas { width: 240px; height: 240px; }
+      .badge canvas { width: 56px; height: 56px; }
+      .badge figure { width: 96px; }
+    </style>
+  </head>
+  <body>
+    <!-- Every mouth the face draws, large and as the badge: npm run dev, then /tools/mouths.html (?face=visage) -->
+    <div class="row large" id="large"></div>
+    <div class="row badge" id="badge"></div>
+    <script type="module">
+      import { FaceController, FaceView } from '/src/face/face.ts';
+      import { bundledFace } from '/src/face/packs.ts';
+      import { NAMED, SOUNDS } from '/src/face/visemes.ts';
+      const face = bundledFace(new URLSearchParams(location.search).get('face') || 'emkay');
+      const names = [...Object.keys(NAMED), '0', '1', '2', '3', '4', '5', '6'];
+      for (const [where, compact] of [['large', false], ['badge', true]]) {
+        for (const name of names) {
+          const fig = document.createElement('figure');
+          const canvas = document.createElement('canvas');
+          fig.append(canvas, Object.assign(document.createElement('figcaption'), { textContent: name }));
+          document.getElementById(where).append(fig);
+          const c = new FaceController();
+          const view = new FaceView(canvas, c, face);
+          view.compact = compact;
+          view.idleLife = false;
+          c.setMode('speaking');
+          const code = name in NAMED ? String(NAMED[name].code) : name;
+          // a named mouth from one of its sounds, as a voice sends them
+          const sound = Object.keys(SOUNDS).find((k) => SOUNDS[k] === name);
+          // (the same sound again and again: one long sound is the silence after a sentence too, and closes)
+          const held = Array.from({ length: 3000 }, (_, i) => [sound ?? 'ə', 0.3 * (i + 1)]);
+          c.playVisemes([[code, 1e6]], name in NAMED ? held : null);
+        }
+      }
+    </script>
+  </body>
+</html>

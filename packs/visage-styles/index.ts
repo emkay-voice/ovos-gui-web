@@ -9,6 +9,7 @@
  */
 import type { CodePack, EyeSlot, EyeStyle, FaceFrame, Manifest, MouthSlot, MouthStyle, PackApi, Palette } from '../../src/face/pack';
 import mark1 from '../mark1/index';
+import { NAMED, REST, shapeOf } from '../../src/face/visemes';
 
 const TAU = Math.PI * 2;
 const HW = { unlit: '#12171C', housing: '#1B1E24', blade: '#262A31', panel: '#0A0C10' };
@@ -26,17 +27,11 @@ const mix = (a: string, b: string, t: number) => {
 };
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** The viseme shapes (visemes.ts SHAPES), for mouths that read the opening as a signal. */
-const SHAPE: Record<number, { w: number; up: number; down: number; smile: number }> = {
-  0: { w: 46, up: 5, down: 30, smile: 4 },
-  1: { w: 18, up: 20, down: 20, smile: 0 },
-  2: { w: 22, up: 17, down: 17, smile: 0 },
-  3: { w: 34, up: 4, down: 20, smile: 3 },
-  4: { w: 56, up: 0, down: 0, smile: 7 },
-  5: { w: 34, up: 11, down: 11, smile: 2 },
-  6: { w: 16, up: 14, down: 14, smile: 0 },
+/** The mouth's shape (visemes.ts): the finer one by name where the voice sent it, else the viseme's. */
+const shape = (f: FaceFrame) => {
+  if (f.mode !== 'speaking') return shapeOf(REST);
+  return f.mouth && f.mouth in NAMED ? shapeOf(f.mouth) : shapeOf(f.viseme);
 };
-const shape = (f: FaceFrame) => SHAPE[f.mode === 'speaking' ? f.viseme : 4] ?? SHAPE[4];
 const opening = (f: FaceFrame) => (f.mode === 'speaking' ? (shape(f).up + shape(f).down) / 60 : 0);
 const widthRatio = (f: FaceFrame) => (f.mode === 'speaking' ? shape(f).w / 56 : 1);
 const smileRatio = (f: FaceFrame) => (f.mode === 'speaking' ? shape(f).smile / 7 : 1);

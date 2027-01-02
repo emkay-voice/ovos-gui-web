@@ -5,7 +5,7 @@
  * on screen and the page is visible.
  */
 import { ASSET_LOADED, Face, FaceFrame, Mode, badgePath, faceMoves, paintFace } from './pack';
-import { MOUTHS, Point, REST, YAWN, lerpPoints, visemeAt } from './visemes';
+import { MOUTHS, Mouth, Point, REST, Span, YAWN, codeOf, lerpPoints, mouthAt, shapeOf, soundTimeline } from './visemes';
 import { SHEET } from './sheet';
 
 const EASE_MS = 45;
@@ -152,6 +152,8 @@ export class FaceController {
   private sheet: string | null = null;
   private sheetUntil = 0;
   private visemes: unknown[] | null = null;
+  /** The face's own mouths from the sounds sent next to the codes (emkay-voice/emkay#503), or null. */
+  private sounds: Span[] | null = null;
   private anchor = 0;
   /** Called when a target changes, so a sleeping view wakes up and draws. */
   changed: () => void = () => {};
@@ -163,12 +165,18 @@ export class FaceController {
     if (mode !== this.mode) this.restSince = this.now();
     if (mode === 'thinking' && this.mode !== 'thinking') this.thinkingSince = this.now();
     this.mode = mode;
-    if (mode !== 'speaking') this.visemes = null;
+    if (mode !== 'speaking') this.visemes = this.sounds = null;
     this.changed();
   }
 
-  playVisemes(visemes: unknown[] | null): void {
+  /**
+   * The mouths of the line now spoken: Mycroft's codes, or where the voice sends its sounds too (IPA, `phonemes`),
+   * this face's own mouths for them, in its own timing.
+   */
+  playVisemes(visemes: unknown[] | null, phonemes: unknown[] | null = null): void {
     this.visemes = visemes;
+    const sounds = Array.isArray(phonemes) ? soundTimeline(phonemes) : [];
+    this.sounds = sounds.length ? sounds : null;
     this.anchor = this.now();
     this.changed();
   }
@@ -273,10 +281,16 @@ export class FaceController {
     return this.pose && this.now() < this.poseUntil ? this.pose : null;
   }
 
-  targetCode(): number {
+  /** The mouth to show now: a code (0-7) or a finer one by name. */
+  targetMouth(): Mouth {
     if (this.mode !== 'speaking') return this.posed?.mouth ?? REST;
-    if (!this.visemes) return REST;
-    return visemeAt(this.visemes, (this.now() - this.anchor) / 1000) ?? REST;
+    if (!this.visemes && !this.sounds) return REST;
+    return mouthAt(this.visemes, this.sounds, (this.now() - this.anchor) / 1000) ?? REST;
+  }
+
+  /** The viseme code to show now (0-7): the finer mouth's code for packs that draw Mycroft's seven. */
+  targetCode(): number {
+    return codeOf(this.targetMouth());
   }
 
   /** Fast asleep: dark (or OVOS asleep) and resting, nothing else held. */
@@ -321,6 +335,8 @@ export class FaceController {
 
 export class FaceView {
   private lips: Point[] = MOUTHS[REST];
+  private tongue = 0;
+  private pout = 0;
   private eyeOpen = 1;
   private eyeScale = 1;
   private lid = 0;
@@ -398,7 +414,11 @@ export class FaceView {
         if (this.idleLife && c.idle() === 'double-blink') this.nextBlink = now + BLINK_FOR + 160;
         this.scheduleIdle(now);
       }
-      this.lips = lerpPoints(this.lips, MOUTHS[c.targetCode()], ease(dt, EASE_MS));
+      const mouth = c.targetMouth();
+      const k0 = ease(dt, EASE_MS);
+      this.lips = lerpPoints(this.lips, MOUTHS[mouth], k0);
+      this.tongue += ((shapeOf(mouth).tongue ?? 0) - this.tongue) * k0;
+      this.pout += ((shapeOf(mouth).pout ?? 0) - this.pout) * k0;
       this.eyeOpen += (c.targetEyeOpen - this.eyeOpen) * ease(dt, EYE_EASE_MS);
       this.eyeScale += (c.targetEyeScale - this.eyeScale) * ease(dt, EYE_EASE_MS);
       const k = ease(dt, c.lookEase);
@@ -428,7 +448,7 @@ export class FaceView {
     // Thinking keeps drawing: it turns into waiting, and waiting spins the highlight.
     if (c.mode === 'thinking') return false;
     const [tx, ty] = c.targetLook;
-    const target = MOUTHS[c.targetCode()];
+    const target = MOUTHS[c.targetMouth()];
     const near = (a: number, b: number) => Math.abs(a - b) < 0.002;
     if (this.sheetFor() !== this.lastSheet) return false;
     return (
@@ -452,16 +472,17 @@ export class FaceView {
 
   private frame(): FaceFrame {
     const c = this.controller;
-    const code = c.targetCode();
+    const mouth = c.targetMouth();
+    const code = codeOf(mouth);
     // packs know Mycroft's seven; the yawn is drawn from the outline (lips) and told as wide open
     const viseme = code === YAWN ? 0 : code;
-    const common = { mode: c.mode, viseme, compact: this.compact, palette: this.face.palette };
+    const common = { mode: c.mode, viseme, mouth: String(mouth), compact: this.compact, palette: this.face.palette };
     this.lastSheet = this.sheetFor();
     const elapsed = (performance.now() - this.start) / 1000;
     if (this.still)
-      return { ...common, eyeOpen: c.targetEyeOpen, eyeScale: 1, lips: MOUTHS[code], elapsed: 0, lid: c.asleep ? 1 : c.drowsy ? SLEEPY_LID : 0, look: c.targetLook, glint: null, happy: c.targetHappy, frown: c.targetFrown, sheet: this.sheetFor(), asleep: c.asleep };
+      return { ...common, eyeOpen: c.targetEyeOpen, eyeScale: 1, lips: MOUTHS[mouth], tongue: shapeOf(mouth).tongue ?? 0, pout: shapeOf(mouth).pout ?? 0, elapsed: 0, lid: c.asleep ? 1 : c.drowsy ? SLEEPY_LID : 0, look: c.targetLook, glint: null, happy: c.targetHappy, frown: c.targetFrown, sheet: this.sheetFor(), asleep: c.asleep };
     const glint = c.waiting ? -Math.PI / 2 + ((elapsed / GLINT_TURN) % 1) * Math.PI * 2 : null;
-    return { ...common, eyeOpen: this.eyeOpen, eyeScale: this.eyeScale, lips: this.lips, elapsed, lid: this.lid, look: this.look, glint, happy: this.happy, frown: this.frown, sheet: this.sheetFor(), asleep: c.asleep && this.lid > 0.9 };
+    return { ...common, eyeOpen: this.eyeOpen, eyeScale: this.eyeScale, lips: this.lips, tongue: this.tongue, pout: this.pout, elapsed, lid: this.lid, look: this.look, glint, happy: this.happy, frown: this.frown, sheet: this.sheetFor(), asleep: c.asleep && this.lid > 0.9 };
   }
 
   private resize(): void {
